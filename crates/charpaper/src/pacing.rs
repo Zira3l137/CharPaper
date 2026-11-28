@@ -11,6 +11,7 @@ use bevy::winit::WinitSettings;
 use charpaper_audio::Hush;
 use charpaper_settings::RenderSettings;
 use charpaper_ui::PanelHovered;
+use charpaper_ui::WakeApp;
 
 use crate::wallpaper::Paused;
 use crate::wallpaper::ReadActivity;
@@ -34,8 +35,11 @@ pub struct PacingPlugin;
 
 impl Plugin for PacingPlugin {
     fn build(&self, app: &mut App) {
+        let alarm = FrameAlarm::default();
+        let ring = alarm.clone();
         app.insert_resource(WinitSettings::game())
-            .init_resource::<FrameAlarm>()
+            .insert_resource(alarm)
+            .insert_resource(WakeApp(Arc::new(move || ring.ring())))
             .insert_resource(Pace { every: None, started: Instant::now() })
             .add_systems(
                 Update,

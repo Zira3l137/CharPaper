@@ -10,6 +10,7 @@ charpaper-monitor.workspace = true
 charpaper-scene.workspace = true
 charpaper-settings.workspace = true
 charpaper-suite.workspace = true
+charpaper-tray.workspace = true
 i18n-embed.workspace = true
 i18n-embed-fl.workspace = true
 

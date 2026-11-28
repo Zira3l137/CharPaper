@@ -412,3 +412,15 @@ help-opacity = How much of the scene shows through the panel and the performance
 help-size = How big the panel and the performance overlay are drawn.
 help-side = The edge of the screen the panel keeps to.
 help-auto-hide = Hides the button that brings the panel back a few seconds after the pointer leaves it. Move the pointer to that spot on the edge and it shows again.
+
+## Tray
+
+# The icon by the clock, and its menu.
+tray-tooltip = CharPaper
+tray-pause = Pause
+tray-resume = Resume
+tray-mute = Mute
+tray-character = Character
+tray-no-characters = No characters
+tray-open-folder = Open characters folder
+tray-quit = Quit

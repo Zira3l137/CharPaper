@@ -1,0 +1,16 @@
+[package]
+name = "charpaper-tray"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# No bevy: the tray runs on a thread of its own, and the app talks to it through Tray.
+[dependencies]
+tracing.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+tray-icon.workspace = true
+windows-sys.workspace = true
+
+[lints]
+workspace = true

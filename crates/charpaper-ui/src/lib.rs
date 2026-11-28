@@ -8,6 +8,7 @@ mod row;
 mod section;
 mod tabs;
 mod theme;
+mod tray;
 mod widgets;
 
 use bevy::prelude::*;
@@ -19,6 +20,7 @@ use charpaper_settings::UpdateStatus;
 
 pub use locale::Locale;
 pub use locale::UiConfig;
+pub use tray::WakeApp;
 
 // Whether the pointer is on the panel or on the button that brings it back. The app keeps the
 // frame rate up meanwhile, so the panel answers at once whatever the scene's own pace.
@@ -56,6 +58,7 @@ impl Plugin for SettingsPanelPlugin {
                 held::HeldPlugin,
                 tabs::TabsPlugin,
                 theme::ThemePlugin,
+                tray::TrayPlugin,
             ));
     }
 }

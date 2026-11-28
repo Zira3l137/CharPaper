@@ -2,7 +2,7 @@
 
 # Using CharPaper
 
-**On this page:** [Getting started](#getting-started) · [The panel](#the-panel) · [The mouse on the desktop](#the-mouse-on-the-desktop) · [Several monitors](#several-monitors) · [When it pauses](#when-it-pauses) · [Where your settings live](#where-your-settings-live) · [Updating](#updating) · [When something goes wrong](#when-something-goes-wrong) · [Command line](#command-line)
+**On this page:** [Getting started](#getting-started) · [The panel](#the-panel) · [The tray icon](#the-tray-icon) · [The mouse on the desktop](#the-mouse-on-the-desktop) · [Several monitors](#several-monitors) · [When it pauses](#when-it-pauses) · [Where your settings live](#where-your-settings-live) · [Updating](#updating) · [When something goes wrong](#when-something-goes-wrong) · [Command line](#command-line)
 
 ## Getting started
 
@@ -21,7 +21,8 @@ at all.
 5. If Windows shows "Windows protected your PC", click **More info**, then **Run anyway**.
    CharPaper isn't signed, which is why Windows doesn't recognize it yet.
 
-To quit, click the power button at the top of the panel.
+To quit, click the power button at the top of the panel, or **Quit** in the menu of
+CharPaper's icon by the clock.
 
 To update, see [Updating](#updating).
 
@@ -44,7 +45,7 @@ point at its spot on the edge.
 |-----|--------------|
 | **Character** | Which character, a tile each with a close-up of it, its outfit and the outfit's parts (a tag each, to click on and off), **Pose & face** (animation and expression), **Place** (environment, camera, **Lock orbit**, and **Parallax**, the camera leaning towards the pointer), the **Cursor** section (whether the character follows the cursor, how strongly, and whether it reacts to clicks) and the **Physics** section (whether hair and clothes swing, in high quality, in the wind, and when the pointer brushes them). |
 | **Look** | **Lighting** (sky strength and rotation, whether the sun follows the sky, the background and its blur, shadows), **Color** (view transform, exposure, white balance, saturation, contrast, LUT), then an effect to a section: bloom, depth of field, fog, ambient occlusion, ink strokes, and film (vignette, grain, aberration). |
-| **Sound** | Volume for everything, and for music, ambience and the character's sounds each. What's playing, which of the environment's tracks it is, and buttons under it for the playing order (in order, shuffle or repeat one), the track before, play and pause, and the next track. Under them, **Track** lists every track to pick one from. |
+| **Sound** | **Mute**, volume for everything, and for music, ambience and the character's sounds each. What's playing, which of the environment's tracks it is, and buttons under it for the playing order (in order, shuffle or repeat one), the track before, play and pause, and the next track. Under them, **Track** lists every track to pick one from. |
 | **Performance** | The quality preset, frame rate limit and render scale, when to pause, and in **Advanced** what the presets set one by one, with the performance overlay. |
 | **Settings** | Wallpaper or window, start with Windows, updates, monitors, and the panel's language, colors, size, side and auto-hiding button. |
 
@@ -82,6 +83,23 @@ If your computer struggles, pick **Fastest** or **Moderate**. To fine-tune inste
 quality** (or turn **Fog** off), lower **Blur quality** or depth of field's **Max size**, turn
 physics **High quality** off, and lower the **FPS limit**. The **Performance overlay**
 shows what each frame costs.
+
+## The tray icon
+
+CharPaper's icon sits by the clock, in the taskbar's notification area; if you don't see
+it, look under the arrow next to the clock. It's the way to CharPaper while windows cover
+the desktop.
+
+- **Click it** to pause CharPaper, and again to resume.
+- **Right-click it** for the menu:
+  - **Pause** or **Resume**, as the click does.
+  - **Mute**, the same switch as in the Sound tab.
+  - **Character**, to show another one. With more than one stage, it lists the stages
+    first, then the characters of the one you point at.
+  - **Open characters folder**.
+  - **Quit**.
+
+Pausing from the tray lasts until you resume, or until CharPaper starts again.
 
 ## The mouse on the desktop
 
@@ -150,7 +168,8 @@ CharPaper stops drawing and playing sound, to leave the computer alone, when:
 - the screen is locked or the screen saver runs (always);
 - an app runs fullscreen, such as a game (**Fullscreen app**, on by default);
 - windows cover the whole desktop (**Desktop covered**, on by default);
-- the computer runs on battery (**On battery**, off by default).
+- the computer runs on battery (**On battery**, off by default);
+- you pause it from the [tray icon](#the-tray-icon), until you resume.
 
 ## Where your settings live
 

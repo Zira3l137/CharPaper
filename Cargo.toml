@@ -93,6 +93,9 @@ windows-sys = { version = "0.61", default-features = false, features = [
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
 ] }
+# The icon in the notification area and its menu. Without its default feature, which is only
+# the Linux tray.
+tray-icon = { version = "0.27", default-features = false }
 # The app's allocator. Bevy's render thread allocates and frees many small buffers for every
 # view every frame, which mimalloc does faster than the system's allocator and with less
 # memory left fragmented.
@@ -162,6 +165,7 @@ charpaper-gltf = { path = "crates/charpaper-gltf" }
 charpaper-wallpaper = { path = "crates/charpaper-wallpaper" }
 charpaper-windows = { path = "crates/charpaper-windows" }
 charpaper-ui = { path = "crates/charpaper-ui"}
+charpaper-tray = { path = "crates/charpaper-tray" }
 charpaper-update = { path = "crates/charpaper-update" }
 
 [profile.dev]
