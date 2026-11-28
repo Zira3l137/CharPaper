@@ -18,6 +18,18 @@ pub struct DesktopActivity {
     pub on_battery: bool,
 }
 
+// How the attached windows stand with the desktop. The desktop can restart under them, as
+// Explorer does after a crash or an update.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct DesktopCheck {
+    // Still there, but no longer behind the icons: attach them again.
+    pub adrift: Vec<WindowKey>,
+    // Destroyed along with the desktop they sat in. Nothing brings them back.
+    pub gone: Vec<WindowKey>,
+    // No desktop to attach to yet, as while it restarts.
+    pub down: bool,
+}
+
 // Names one of the app's windows. The app makes it up; the backend only keeps it, and hands it
 // back with the input meant for that window.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -110,6 +122,11 @@ pub trait WallpaperBackend: Send + Sync + 'static {
         _wake: Wake,
     ) -> Result<Option<Box<dyn PointerSource>>, WallpaperError> {
         Ok(None)
+    }
+
+    // Polled about once a second, so keep it cheap while nothing has changed.
+    fn check_desktop(&mut self) -> DesktopCheck {
+        DesktopCheck::default()
     }
 
     // Polled about once a second, so keep it cheap.

@@ -221,6 +221,9 @@ Some things to know:
   chosen failed to load. `charpaper.log` says which and why.
 - **The character is black.** Its environment has no lights. Pick another environment, or
   tell its author.
+- **The taskbar and icons vanished for a moment.** Windows Explorer restarted, after an
+  update or a crash. CharPaper puts itself back behind the icons once they return, and if
+  Explorer took its picture with it, CharPaper starts again on its own, as it was.
 - **A frozen picture stays on the desktop after a crash.** On Windows versions where that
   can happen, CharPaper leaves a small helper running to clean it up, which is why Task
   Manager may show a second `charpaper.exe`. If the picture stays anyway, start CharPaper

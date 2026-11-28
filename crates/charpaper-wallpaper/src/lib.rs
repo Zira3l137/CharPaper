@@ -9,6 +9,7 @@ mod input;
 mod unsupported;
 
 pub use backend::DesktopActivity;
+pub use backend::DesktopCheck;
 pub use backend::DesktopMonitor;
 pub use backend::ScreenArea;
 pub use backend::WallpaperBackend;

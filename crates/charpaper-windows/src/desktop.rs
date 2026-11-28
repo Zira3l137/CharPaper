@@ -141,7 +141,12 @@ pub fn find_shell_windows() -> ShellWindows {
     found
 }
 
-pub fn attach(hwnd: Hwnd, area: ScreenArea, options: &Options) -> Result<(), WallpaperError> {
+// Gives back the shell windows it found, so the backend can tell later when they're gone.
+pub fn attach(
+    hwnd: Hwnd,
+    area: ScreenArea,
+    options: &Options,
+) -> Result<ShellWindows, WallpaperError> {
     if !sys::is_window(hwnd) {
         return Err(WallpaperError::DesktopNotFound(
             "our own window (handle is not a valid window)".to_string(),
@@ -171,7 +176,7 @@ pub fn attach(hwnd: Hwnd, area: ScreenArea, options: &Options) -> Result<(), Wal
     };
     place(hwnd, parent, area)?;
     info!("attached {hwnd:#x} to the desktop with the {strategy:?} strategy, over {area:?}");
-    Ok(())
+    Ok(shell)
 }
 
 fn attach_classic(hwnd: Hwnd, shell: &ShellWindows) -> Result<Hwnd, WallpaperError> {

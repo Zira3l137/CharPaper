@@ -5,6 +5,7 @@ mod input;
 mod keeper;
 mod monitors;
 pub(crate) mod platform;
+mod recover;
 mod windows;
 
 use bevy::prelude::*;
@@ -41,6 +42,7 @@ impl Plugin for WallpaperPlugin {
                 cursor::CursorPlugin,
                 input::InputPlugin,
                 activity::ActivityPlugin,
+                recover::RecoverPlugin,
             ));
     }
 }

@@ -8,6 +8,7 @@ use charpaper_settings::RenderSettings;
 
 use crate::wallpaper::Backend;
 use crate::wallpaper::key;
+use crate::wallpaper::recover::DesktopDown;
 
 const ACTIVITY_POLL: Duration = Duration::from_secs(1);
 
@@ -38,10 +39,11 @@ fn poll_activity(
     mut since: Local<Duration>,
     mut backend: ResMut<Backend>,
     settings: Res<RenderSettings>,
+    desktop_down: Res<DesktopDown>,
     mut paused: ResMut<Paused>,
 ) {
     *since += time.delta();
-    if *since < ACTIVITY_POLL && !settings.is_changed() {
+    if *since < ACTIVITY_POLL && !settings.is_changed() && !desktop_down.is_changed() {
         return;
     }
     *since = Duration::ZERO;
@@ -58,7 +60,9 @@ fn poll_activity(
             };
         }
     }
-    let reason = if activity.away {
+    let reason = if desktop_down.0 {
+        Some("the desktop is gone")
+    } else if activity.away {
         Some("nobody is at the screen")
     } else if settings.pause_when_fullscreen && activity.fullscreen_app {
         Some("an app is fullscreen")

@@ -7,6 +7,7 @@ use std::sync::MutexGuard;
 use std::sync::PoisonError;
 
 use charpaper_wallpaper::DesktopActivity;
+use charpaper_wallpaper::DesktopCheck;
 use charpaper_wallpaper::DesktopMonitor;
 use charpaper_wallpaper::PointerSource;
 use charpaper_wallpaper::RawWindowHandle;
@@ -23,6 +24,7 @@ use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
 
 use crate::activity;
 use crate::desktop;
+use crate::desktop::ShellWindows;
 use crate::monitors;
 use crate::options::Options;
 use crate::pointer::DesktopPointer;
@@ -47,6 +49,8 @@ impl AttachedWindows {
 pub struct WindowsBackend {
     options: Options,
     attached: AttachedWindows,
+    // The shell windows of the last attach. They all go when Explorer restarts.
+    shell: Option<ShellWindows>,
 }
 
 impl WindowsBackend {
@@ -60,7 +64,7 @@ impl WindowsBackend {
         if !shell.progman.is_null() {
             debug!("auto strategy resolves to {:?}", shell.recommended_strategy());
         }
-        Self { options, attached: AttachedWindows::default() }
+        Self { options, attached: AttachedWindows::default(), shell: None }
     }
 }
 
@@ -81,7 +85,7 @@ impl WallpaperBackend for WindowsBackend {
         let hwnd = Hwnd(win32.hwnd.get() as HWND);
 
         debug!("our window HWND = {hwnd:#x}, going to {area:?}");
-        desktop::attach(hwnd, area, &self.options)?;
+        self.shell = Some(desktop::attach(hwnd, area, &self.options)?);
         let mut list = self.attached.list();
         list.retain(|(key, _)| *key != window);
         list.push((window, hwnd));
@@ -144,6 +148,35 @@ impl WallpaperBackend for WindowsBackend {
             return Ok(None);
         }
         Ok(Some(Box::new(DesktopPointer::new(self.attached.clone(), wake)?)))
+    }
+
+    // A new Progman means a new Explorer. A WorkerW can also be replaced while Explorer keeps
+    // running, which raises the new one over our window on the raised desktop. Either way, a
+    // window of ours still standing needs attaching again, once the icons are back. Windows
+    // destroyed with their parent are found here too: winit isn't always told.
+    fn check_desktop(&mut self) -> DesktopCheck {
+        let Some(shell) = self.shell else {
+            return DesktopCheck::default();
+        };
+        let progman = sys::find_window("Progman");
+        let replaced = progman != shell.progman
+            || (!shell.worker_w.is_null() && !sys::is_window(shell.worker_w));
+        let (mut adrift, mut gone) = (Vec::new(), Vec::new());
+        for &(key, hwnd) in self.attached.list().iter() {
+            if !sys::is_window(hwnd) {
+                gone.push(key);
+                continue;
+            }
+            let parent = sys::parent(hwnd);
+            if replaced || (parent != shell.progman && parent != shell.worker_w) {
+                adrift.push(key);
+            }
+        }
+        if !replaced && adrift.is_empty() && gone.is_empty() {
+            return DesktopCheck::default();
+        }
+        let down = progman.is_null() || desktop::find_shell_windows().defview.is_null();
+        DesktopCheck { adrift, gone, down }
     }
 
     fn activity(&mut self) -> DesktopActivity {
