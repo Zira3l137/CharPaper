@@ -1010,6 +1010,15 @@ fn pause() -> impl Bundle {
                 },
             }
             .switch(),
+            Setting {
+                label: |l| fl!(l, "label-pause-energy-saver"),
+                help: |l| fl!(l, "help-pause-energy-saver"),
+                show: |w, l| Some(switch(l, w.resource::<RenderSettings>().pause_on_energy_saver)),
+                change: |w, step| {
+                    flip(&mut w.resource_mut::<RenderSettings>().pause_on_energy_saver, step);
+                },
+            }
+            .switch(),
         ],
     )
 }

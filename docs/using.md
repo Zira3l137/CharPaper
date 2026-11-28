@@ -165,10 +165,13 @@ one, then pick what it shows in **Shows** under them: **Stage A**, **Stage B**, 
 
 CharPaper stops drawing and playing sound, to leave the computer alone, when:
 
-- the screen is locked or the screen saver runs (always);
+- the screen is locked or the screen saver runs, or Windows turns the screens off (always);
 - an app runs fullscreen, such as a game (**Fullscreen app**, on by default);
-- windows cover the whole desktop (**Desktop covered**, on by default);
+- windows cover the whole desktop, one alone or several together, such as two snapped side by
+  side (**Desktop covered**, on by default);
 - the computer runs on battery (**On battery**, off by default);
+- Windows' energy saver is on (**Energy saver**, on by default). Windows turns it on by
+  itself when the battery runs low, and you can turn it on from Quick Settings;
 - you pause it from the [tray icon](#the-tray-icon), until you resume.
 
 ## Where your settings live

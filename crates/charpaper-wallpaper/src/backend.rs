@@ -12,10 +12,15 @@ pub struct DesktopActivity {
     // Nobody is at the screen: the session is locked, the screen saver runs, or another user
     // is signed in. Always a reason to pause, with no setting.
     pub away: bool,
+    // Every screen is off, as the power settings turn them off after a while, while the session
+    // stays unlocked. Always a reason to pause, with no setting.
+    pub screen_off: bool,
     pub fullscreen_app: bool,
-    // The attached windows whose monitor other windows cover completely.
+    // The attached windows whose monitor other windows cover completely, alone or together.
     pub covered: Vec<WindowKey>,
     pub on_battery: bool,
+    // Windows' energy saver, or battery saver before Windows 11 24H2, is on.
+    pub energy_saver: bool,
 }
 
 // How the app's process ended, as its keeper saw it.

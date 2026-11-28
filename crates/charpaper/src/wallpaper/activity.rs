@@ -71,12 +71,16 @@ fn poll_activity(
         Some("paused from the tray")
     } else if activity.away {
         Some("nobody is at the screen")
+    } else if activity.screen_off {
+        Some("the screens are off")
     } else if settings.pause_when_fullscreen && activity.fullscreen_app {
         Some("an app is fullscreen")
     } else if all_covered {
         Some("the desktop is covered")
     } else if settings.pause_on_battery && activity.on_battery {
         Some("running on battery")
+    } else if settings.pause_on_energy_saver && activity.energy_saver {
+        Some("energy saver is on")
     } else {
         None
     };

@@ -4,6 +4,7 @@
 
 mod backend;
 mod config;
+mod cover;
 mod error;
 mod input;
 mod unsupported;
@@ -17,6 +18,8 @@ pub use backend::ScreenArea;
 pub use backend::WallpaperBackend;
 pub use backend::WindowKey;
 pub use config::WallpaperConfig;
+pub use cover::Edges;
+pub use cover::covered;
 pub use error::WallpaperError;
 pub use input::PointerButton;
 pub use input::PointerEvent;

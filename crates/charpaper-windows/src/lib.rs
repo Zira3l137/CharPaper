@@ -8,6 +8,7 @@ mod hook;
 mod monitors;
 mod options;
 mod pointer;
+mod screen;
 mod shell;
 mod startup;
 mod sys;

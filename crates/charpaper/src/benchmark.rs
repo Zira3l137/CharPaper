@@ -61,6 +61,7 @@ pub fn unthrottle(settings: &mut RenderSettings) {
     settings.pause_when_fullscreen = false;
     settings.pause_when_covered = false;
     settings.pause_on_battery = false;
+    settings.pause_on_energy_saver = false;
 }
 
 #[derive(Resource, Default)]

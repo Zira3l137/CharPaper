@@ -221,6 +221,7 @@ section-pause = PAUSE WHEN
 label-pause-fullscreen = Fullscreen app
 label-pause-covered = Desktop covered
 label-pause-battery = On battery
+label-pause-energy-saver = Energy saver
 section-interface = INTERFACE
 label-language = Language
 # The choice that follows the system's languages instead of naming one.
@@ -388,6 +389,7 @@ help-stroke-hand-drawn = Lets the lines wander and swell a little and redraws th
 help-pause-fullscreen = Stops the picture and sound while an app, such as a game, runs fullscreen.
 help-pause-covered = Stops the picture and sound while windows cover the whole desktop.
 help-pause-battery = Stops the picture and sound while the computer runs on battery.
+help-pause-energy-saver = Stops the picture and sound while Windows' energy saver is on, which it turns on by itself when the battery runs low.
 help-mode = Wallpaper puts the scene behind the desktop icons, Window in an ordinary window. CharPaper restarts to switch.
 help-start-at-login = Starts CharPaper whenever you sign in to Windows on this computer.
 help-check-updates = Asks GitHub for a newer version each time CharPaper starts. Nothing is downloaded until you click Install.

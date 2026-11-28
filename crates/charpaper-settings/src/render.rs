@@ -18,6 +18,7 @@ pub struct RenderSettings {
     pub pause_when_fullscreen: bool,
     pub pause_when_covered: bool,
     pub pause_on_battery: bool,
+    pub pause_on_energy_saver: bool,
 }
 
 impl Default for RenderSettings {
@@ -29,6 +30,7 @@ impl Default for RenderSettings {
             pause_when_fullscreen: true,
             pause_when_covered: true,
             pause_on_battery: false,
+            pause_on_energy_saver: true,
         }
     }
 }

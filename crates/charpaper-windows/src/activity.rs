@@ -1,5 +1,7 @@
 use charpaper_wallpaper::DesktopActivity;
+use charpaper_wallpaper::Edges;
 use charpaper_wallpaper::WindowKey;
+use charpaper_wallpaper::covered;
 use windows_sys::Win32::Foundation::RECT;
 use windows_sys::Win32::Graphics::Dwm::DWMWA_CLOAKED;
 use windows_sys::Win32::Graphics::Dwm::DwmGetWindowAttribute;
@@ -18,6 +20,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::IsIconic;
 use windows_sys::Win32::UI::WindowsAndMessaging::IsWindowVisible;
 use windows_sys::Win32::UI::WindowsAndMessaging::WS_EX_TOOLWINDOW;
 
+use crate::screen;
 use crate::sys;
 use crate::sys::Hwnd;
 
@@ -26,11 +29,14 @@ const SHELL_CLASSES: [&str; 4] = ["Progman", "WorkerW", "Shell_TrayWnd", "Shell_
 // Every check leans towards not pausing: a wallpaper frozen while visible looks broken.
 pub fn desktop_activity(windows: &[(WindowKey, Hwnd)]) -> DesktopActivity {
     let state = notification_state();
+    let power = power_status();
     DesktopActivity {
         away: state == Some(QUNS_NOT_PRESENT),
+        screen_off: screen::is_off(),
         fullscreen_app: fullscreen_app(state),
-        covered: covered(windows),
-        on_battery: on_battery(),
+        covered: covered_windows(windows),
+        on_battery: power.is_some_and(|p| p.ACLineStatus == 0),
+        energy_saver: power.is_some_and(|p| p.SystemStatusFlag == 1),
     }
 }
 
@@ -61,8 +67,9 @@ fn fullscreen_app(state: Option<QUERY_USER_NOTIFICATION_STATE>) -> bool {
     }
 }
 
-// Each of our windows by the part of its monitor that the taskbar leaves free.
-fn covered(windows: &[(WindowKey, Hwnd)]) -> Vec<WindowKey> {
+// Each of our windows by the part of its monitor that the taskbar leaves free, covered by one
+// window or by several together.
+fn covered_windows(windows: &[(WindowKey, Hwnd)]) -> Vec<WindowKey> {
     let work_areas: Vec<(WindowKey, RECT)> = windows
         .iter()
         .filter_map(|&(key, hwnd)| {
@@ -73,22 +80,27 @@ fn covered(windows: &[(WindowKey, Hwnd)]) -> Vec<WindowKey> {
     if work_areas.is_empty() {
         return Vec::new();
     }
-    let shown: Vec<RECT> = sys::top_level_windows()
+    let shown: Vec<Edges> = sys::top_level_windows()
         .into_iter()
         .filter(|&hwnd| is_ordinary(hwnd))
         .filter_map(sys::window_rect)
+        .map(|r| edges(&r))
         .collect();
     work_areas
         .into_iter()
-        .filter(|(_, work)| shown.iter().any(|window| contains(window, work)))
+        .filter(|(_, work)| covered(edges(work), &shown))
         .map(|(key, _)| key)
         .collect()
 }
 
-fn on_battery() -> bool {
+fn edges(rect: &RECT) -> Edges {
+    Edges { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom }
+}
+
+fn power_status() -> Option<SYSTEM_POWER_STATUS> {
     let mut status = SYSTEM_POWER_STATUS::default();
     let ok = unsafe { GetSystemPowerStatus(&mut status) } != 0;
-    ok && status.ACLineStatus == 0
+    ok.then_some(status)
 }
 
 fn is_ordinary(hwnd: Hwnd) -> bool {
