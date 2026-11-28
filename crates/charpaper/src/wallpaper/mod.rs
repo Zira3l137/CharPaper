@@ -6,6 +6,7 @@ mod keeper;
 mod monitors;
 pub(crate) mod platform;
 mod recover;
+mod watchdog;
 mod windows;
 
 use bevy::prelude::*;
@@ -50,6 +51,7 @@ impl Plugin for WallpaperPlugin {
                 input::InputPlugin,
                 activity::ActivityPlugin,
                 recover::RecoverPlugin,
+                watchdog::WatchdogPlugin,
             ));
     }
 }

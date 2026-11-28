@@ -5,10 +5,13 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::MutexGuard;
 use std::sync::PoisonError;
+use std::sync::atomic::AtomicUsize;
+use std::sync::atomic::Ordering;
 
 use charpaper_wallpaper::DesktopActivity;
 use charpaper_wallpaper::DesktopCheck;
 use charpaper_wallpaper::DesktopMonitor;
+use charpaper_wallpaper::DesktopWatch;
 use charpaper_wallpaper::Ending;
 use charpaper_wallpaper::PointerSource;
 use charpaper_wallpaper::RawWindowHandle;
@@ -52,6 +55,8 @@ pub struct WindowsBackend {
     attached: AttachedWindows,
     // The shell windows of the last attach. They all go when Explorer restarts.
     shell: Option<ShellWindows>,
+    // Their Progman, shared with the watchdog thread.
+    progman: Arc<AtomicUsize>,
 }
 
 impl WindowsBackend {
@@ -65,7 +70,7 @@ impl WindowsBackend {
         if !shell.progman.is_null() {
             debug!("auto strategy resolves to {:?}", shell.recommended_strategy());
         }
-        Self { options, attached: AttachedWindows::default(), shell: None }
+        Self { options, attached: AttachedWindows::default(), shell: None, progman: Arc::default() }
     }
 }
 
@@ -86,7 +91,9 @@ impl WallpaperBackend for WindowsBackend {
         let hwnd = Hwnd(win32.hwnd.get() as HWND);
 
         debug!("our window HWND = {hwnd:#x}, going to {area:?}");
-        self.shell = Some(desktop::attach(hwnd, area, &self.options)?);
+        let shell = desktop::attach(hwnd, area, &self.options)?;
+        self.progman.store(shell.progman.0 as usize, Ordering::Relaxed);
+        self.shell = Some(shell);
         let mut list = self.attached.list();
         list.retain(|(key, _)| *key != window);
         list.push((window, hwnd));
@@ -187,6 +194,16 @@ impl WallpaperBackend for WindowsBackend {
         }
         let down = progman.is_null() || desktop::find_shell_windows().defview.is_null();
         DesktopCheck { adrift, gone, down }
+    }
+
+    // Neither call sends Explorer a message, so a hung or dying Explorer can't stall them.
+    fn desktop_watch(&self) -> Option<DesktopWatch> {
+        let progman = self.progman.clone();
+        Some(Box::new(move || {
+            let attached = Hwnd(progman.load(Ordering::Relaxed) as HWND);
+            !attached.is_null()
+                && (!sys::is_window(attached) || sys::find_window("Progman") != attached)
+        }))
     }
 
     fn activity(&mut self) -> DesktopActivity {

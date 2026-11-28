@@ -223,7 +223,8 @@ Some things to know:
   tell its author.
 - **The taskbar and icons vanished for a moment.** Windows Explorer restarted, after an
   update or a crash. CharPaper puts itself back behind the icons once they return, and if
-  Explorer took its picture with it, CharPaper starts again on its own, as it was.
+  Explorer took its picture with it, CharPaper starts again on its own, as it was, within
+  about ten seconds.
 - **CharPaper crashed.** A small helper starts it again a few seconds later, which is why
   Task Manager shows a second `charpaper.exe`. If it crashes three times in a row, each
   soon after starting, the helper gives up and leaves it closed: `charpaper.log` then

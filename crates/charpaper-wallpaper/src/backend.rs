@@ -77,6 +77,10 @@ impl ScreenArea {
     }
 }
 
+// Asks, from a thread of its own, whether the desktop the windows were last attached to is
+// gone. It must keep working while the app's own thread is stuck.
+pub type DesktopWatch = Box<dyn Fn() -> bool + Send>;
+
 // Send + Sync so it fits in a Bevy Resource; callers keep to the main thread themselves.
 pub trait WallpaperBackend: Send + Sync + 'static {
     fn name(&self) -> &'static str;
@@ -138,6 +142,11 @@ pub trait WallpaperBackend: Send + Sync + 'static {
         _wake: Wake,
     ) -> Result<Option<Box<dyn PointerSource>>, WallpaperError> {
         Ok(None)
+    }
+
+    // For a watchdog thread. None when the backend can't tell, which leaves the app without one.
+    fn desktop_watch(&self) -> Option<DesktopWatch> {
+        None
     }
 
     // Polled about once a second, so keep it cheap while nothing has changed.
