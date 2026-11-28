@@ -43,7 +43,7 @@ point at its spot on the edge.
 
 | Tab | What's there |
 |-----|--------------|
-| **Character** | Which character, a tile each with a close-up of it, its outfit and the outfit's parts (a tag each, to click on and off), **Pose & face** (animation and expression), **Place** (environment, camera, **Lock orbit**, and **Parallax**, the camera leaning towards the pointer), the **Cursor** section (whether the character follows the cursor, how strongly, and whether it reacts to clicks) and the **Physics** section (whether hair and clothes swing, in high quality, in the wind, and when the pointer brushes them). |
+| **Character** | Which character, a tile each with a close-up of it, its outfit and the outfit's parts (a tag each, to click on and off), **Pose & face** (animation and expression), **Place** (environment, camera, **Lock orbit**, and **Parallax**, the camera turning to show more of the pointer's side), the **Cursor** section (whether the character follows the cursor, how strongly, and whether it reacts to clicks) and the **Physics** section (whether hair and clothes swing, in high quality, in the wind, and when the pointer brushes them). |
 | **Look** | **Lighting** (sky strength and rotation, whether the sun follows the sky, the background and its blur, shadows), **Color** (view transform, exposure, white balance, saturation, contrast, LUT), then an effect to a section: bloom, depth of field, fog, ambient occlusion, ink strokes, and film (vignette, grain, aberration). |
 | **Sound** | **Mute**, volume for everything, and for music, ambience and the character's sounds each. What's playing, which of the environment's tracks it is, and buttons under it for the playing order (in order, shuffle or repeat one), the track before, play and pause, and the next track. Under them, **Track** lists every track to pick one from. |
 | **Performance** | The quality preset, frame rate limit and render scale, when to pause, and in **Advanced** what the presets set one by one, with the performance overlay. |
@@ -134,8 +134,9 @@ section, moving the pointer over the character's hair or clothes pushes them asi
 hand would. It lets go a moment after you stop, and dragging to turn the view doesn't push
 anything.
 
-**Parallax.** Turn on **Parallax** in the Character tab's **Place** section and the camera leans a
-little towards the pointer, swinging around what it looks at, so the scene shows its depth:
+**Parallax.** Turn on **Parallax** in the Character tab's **Place** section and the camera
+swings a little around what it looks at to show more of the side the pointer is on: move it
+to the left and more of the scene's left comes into view. So the scene shows its depth:
 what's in front slides one way, what's behind the other. **Strength** sets how far. It
 works with the orbit camera and with the character's own cameras, pauses while you drag to
 turn the view, and drifts slowly back to the middle three seconds after the mouse stops.

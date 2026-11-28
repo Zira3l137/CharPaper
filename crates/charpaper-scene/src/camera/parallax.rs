@@ -1,5 +1,6 @@
-// The camera leaning towards the cursor, swinging a few degrees around what it looks at, so
-// what's in front slides one way and what's behind the other.
+// The camera swinging a few degrees around what it looks at as the cursor moves, so what's in
+// front slides one way and what's behind the other. It swings to show more of the cursor's
+// side: the cursor at the left edge brings in more of the scene's left.
 //
 // The lean is worked out here and applied where the view gets its final transform, for the
 // orbit camera and for the suite's own cameras alike. It leaves the orbit's pose alone, so
@@ -25,7 +26,7 @@ const STILL_SECS: f32 = 3.0;
 
 #[derive(Component, Default)]
 pub(crate) struct Sway {
-    // Where it leans, as the cursor's place in the picture, -1 to 1 each way, eased.
+    // The cursor's place in the picture it follows, -1 to 1 each way, eased.
     lean: Vec2,
     cursor: Option<CursorAt>,
     still: f32,
@@ -42,7 +43,8 @@ impl Sway {
             return;
         }
         let angles = (self.lean * MOST_DEGREES).map(f32::to_radians);
-        let turn = Quat::from_euler(EulerRot::YXZ, angles.x, -angles.y, 0.0);
+        // Swung away from the cursor's side around the pivot, the camera looks into it.
+        let turn = Quat::from_euler(EulerRot::YXZ, -angles.x, angles.y, 0.0);
         let around = transform.rotation * turn * transform.rotation.inverse();
         transform.translation = pivot + around * (transform.translation - pivot);
         transform.rotation = around * transform.rotation;
