@@ -12,6 +12,7 @@ from . import anim
 from . import clips as clip_files
 from . import cues
 from . import drivers
+from . import facing
 from . import paths
 from . import suite_files
 from .actors import TRANSFORM_PATH
@@ -77,6 +78,7 @@ def check(context, suite, add):
     _check_default(suite, add)
     _check_expressions(suite, add)
     _check_skin_sliders(suite, scene.frame_current, add)
+    _check_facing(suite, add)
 
 
 def _check_names(found, add):
@@ -571,3 +573,69 @@ def _check_skin_sliders(suite, frame, add):
                     f"Set {'it' if one else 'them'} to 0 unless that is the look you want",
                     obj,
                 ))
+
+
+def _check_facing(suite, add):
+    """Damped Track, Locked Track and Track To aimed at a camera, which the app turns itself."""
+    objects = facing.character_objects(suite)
+    for entry in suite.environments:
+        if entry.collection:
+            objects |= set(entry.collection.all_objects)
+    moved = set()
+    if suite.gaze.mode == "WRITE":
+        moved |= {e.bone for e in suite.gaze.eyes} | {suite.gaze.head, suite.gaze.neck}
+    for chain in suite.physics_chains:
+        moved |= {b.bone for b in chain.bones}
+    moved.discard("")
+    for obj in sorted(objects, key=lambda o: o.name):
+        if facing.aiming(obj):
+            if obj.type in facing.UNTURNED:
+                add(Finding(
+                    f"{obj.name} is a {obj.type.lower()} aimed at a camera, which the app doesn't turn; "
+                    "parent it to an empty and aim the empty instead",
+                    obj,
+                ))
+                continue
+            if any(m.type == "ARMATURE" and m.object for m in obj.modifiers):
+                add(Finding(
+                    f"{obj.name} is a skinned mesh aimed at a camera, and glTF moves a skinned mesh only "
+                    "by its bones; aim one of them instead",
+                    obj,
+                ))
+                continue
+            _check_aim(obj, obj.name, "", add)
+        for bone in facing._bones(obj):
+            if not facing.aiming(bone):
+                continue
+            if obj == suite.armature and bone.name in moved:
+                add(Finding(
+                    f"{bone.name} is aimed at a camera, but gaze or physics turns it too, and the app "
+                    "would have them fight; aim a bone of its own instead",
+                    obj, bone=bone.name,
+                ))
+                continue
+            _check_aim(bone, f"{obj.name}'s {bone.name}", bone.name, add, obj)
+
+
+def _check_aim(holder, who, bone, add, obj=None):
+    obj = obj if obj is not None else holder
+    constraints = facing.aiming(holder)
+    first = constraints[0]
+    if len(constraints) > 1:
+        add(Finding(
+            f"{who} has {len(constraints)} constraints aimed at a camera; the app turns it by the first, "
+            f"{first.name!r}, only",
+            obj, bone=bone,
+        ))
+    if first.owner_space != "WORLD" or first.target_space != "WORLD":
+        add(Finding(
+            f"{who}'s {first.name!r} isn't in World Space, which is the only one the app turns it in",
+            obj, bone=bone,
+        ))
+    following = list(holder.constraints)[list(holder.constraints).index(first) + 1:]
+    if any(not c.mute and c.influence > 0.0 for c in following):
+        add(Finding(
+            f"{who}'s {first.name!r} isn't its last constraint; the app turns it after the others "
+            "have had their effect, so move it to the bottom of the stack",
+            obj, bone=bone,
+        ))

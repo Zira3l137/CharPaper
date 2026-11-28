@@ -15,8 +15,9 @@ import bpy
 import mathutils
 
 from . import anim
+from . import facing
 
-KEYS = ("fog", "no_volume_scatter", "no_shadows", "lights", "wind")
+KEYS = ("fog", "no_volume_scatter", "no_shadows", "lights", "wind", "faces_camera")
 
 NOISE_POINTS = 32
 MAX_NOISE_DETAIL = 3.0
@@ -381,6 +382,7 @@ def table(collection):
         "no_shadows": sorted(o.name for o in unshadowed),
         "lights": {o.name: light for o in sorted(lights, key=lambda o: o.name) if (light := light_table(o))},
         "wind": wind_table(objects),
+        "faces_camera": facing.tables(objects),
     }
 
 

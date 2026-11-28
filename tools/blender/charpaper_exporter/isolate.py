@@ -4,6 +4,8 @@ from contextlib import contextmanager
 import bpy
 from mathutils import Matrix
 
+from . import facing
+
 # Every export runs on copies of the objects it needs, linked into a throwaway scene. The
 # copies can have their animation cleared and new NLA tracks added without touching the
 # user's scene, and the scene holds exactly what goes into the file.
@@ -68,6 +70,7 @@ class Isolation:
         copy = obj.copy()
         copy.name = name
         _strip(copy, keep_drivers)
+        facing.mute(copy)
         # glTF names a light after its light data, and the app finds lights by that name too.
         if (own_mesh and obj.type == "MESH") or (own_light and obj.type == "LIGHT"):
             copy.data = self._own(obj.data, keep_drivers)
@@ -255,7 +258,10 @@ def _targets(holder):
 
 
 def _moves(obj):
-    # Anything a copy would have stripped: actions, NLA tracks or drivers.
+    # Anything a copy would have stripped or muted: actions, NLA tracks, drivers, or turning
+    # towards the camera.
+    if facing.aims(obj):
+        return True
     data = obj.animation_data
     return data is not None and (
         data.action is not None or len(data.nla_tracks) > 0 or len(data.drivers) > 0

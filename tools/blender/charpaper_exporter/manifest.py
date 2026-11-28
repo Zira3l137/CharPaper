@@ -6,6 +6,7 @@ import bpy
 from mathutils import Vector
 
 from . import env_settings
+from . import facing
 from . import front
 from . import gaze as gaze_bones
 from . import materials
@@ -125,6 +126,9 @@ def update(data, suite, scene, extension, model_exported, lenses, environments, 
     character.pop("expressions", None)
     if labels:
         character["expressions"] = labels
+    character.pop("faces_camera", None)
+    if turning := facing.tables(facing.character_objects(suite)):
+        character["faces_camera"] = turning
     if character:
         data["character"] = character
 
