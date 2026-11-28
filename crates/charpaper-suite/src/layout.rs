@@ -13,6 +13,7 @@ use tracing::warn;
 use crate::document::read_document_in;
 use crate::error::SuiteError;
 use crate::files::SuiteFiles;
+use crate::manifest::Aim;
 use crate::manifest::Camera;
 use crate::manifest::CameraEntry;
 use crate::manifest::ClipEntry;
@@ -20,6 +21,7 @@ use crate::manifest::ClipMode;
 use crate::manifest::Cue;
 use crate::manifest::EnvironmentEntry;
 use crate::manifest::ExpressionEntry;
+use crate::manifest::FacesCamera;
 use crate::manifest::Gaze;
 use crate::manifest::Hotspot;
 use crate::manifest::MANIFEST_FILE;
@@ -78,6 +80,8 @@ pub struct Suite {
     pub gaze: Option<Gaze>,
     pub hotspots: BTreeMap<String, Hotspot>,
     pub physics: Physics,
+    // The character's: those of an environment are in its settings.
+    pub faces_camera: Vec<FacesCamera>,
     // See-through materials to blend rather than dither, by name.
     pub blended: BTreeSet<String>,
 }
@@ -345,6 +349,10 @@ impl Suite {
                 .map_err(|problem| SuiteError::Hotspot { hotspot: name.clone(), problem })?;
         }
         check_physics(&manifest.physics)?;
+        check_facing(&manifest.character.faces_camera)?;
+        for environment in &environments {
+            check_facing(&environment.settings.faces_camera)?;
+        }
 
         Ok(Self {
             root: root.to_path_buf(),
@@ -368,6 +376,7 @@ impl Suite {
             gaze: manifest.gaze,
             hotspots: manifest.hotspots,
             physics: manifest.physics,
+            faces_camera: manifest.character.faces_camera,
             blended: manifest
                 .materials
                 .into_iter()
@@ -466,6 +475,55 @@ fn check_physics(physics: &Physics) -> Result<(), SuiteError> {
         if !(collider.length >= 0.0 && collider.radius > 0.0 && collider.length.is_finite()) {
             let problem = "needs a `radius` above 0, and a `length` of 0 or more".into();
             return Err(SuiteError::Physics { name: name.clone(), problem });
+        }
+    }
+    Ok(())
+}
+
+// Each entry has to make sense on its own; the object or bone is looked up as it loads. The
+// axes clashing would make Blender refuse the constraint too.
+fn check_facing(entries: &[FacesCamera]) -> Result<(), SuiteError> {
+    for entry in entries {
+        let owner = match (&entry.object, &entry.bone, &entry.armature) {
+            (Some(object), None, None) => format!("object {object:?}"),
+            (None, Some(bone), Some(armature)) => format!("bone {bone:?} of {armature:?}"),
+            _ => {
+                let problem = "needs an `object`, or a `bone` and its `armature`".into();
+                return Err(SuiteError::FacesCamera { owner: "an entry".into(), problem });
+            }
+        };
+        let fail = |problem: &str| SuiteError::FacesCamera {
+            owner: owner.clone(),
+            problem: problem.to_string(),
+        };
+        let track = entry.track.line();
+        match entry.constraint {
+            Aim::DampedTrack if entry.lock.is_some() || entry.up.is_some() => {
+                return Err(fail("`damped_track` takes no `lock` or `up`"));
+            }
+            Aim::LockedTrack => match entry.lock {
+                None => return Err(fail("`locked_track` needs a `lock` axis")),
+                Some(lock) if lock.line() == track => {
+                    return Err(fail("`track` and `lock` are on one line"));
+                }
+                Some(_) if entry.up.is_some() => return Err(fail("`locked_track` takes no `up`")),
+                Some(_) => {}
+            },
+            Aim::TrackTo => match entry.up {
+                None => return Err(fail("`track_to` needs an `up` axis")),
+                Some(up) if up.line() == track => {
+                    return Err(fail("`track` and `up` are on one line"));
+                }
+                Some(_) if entry.lock.is_some() => return Err(fail("`track_to` takes no `lock`")),
+                Some(_) => {}
+            },
+            _ => {}
+        }
+        if entry.target_z.is_some() && entry.constraint != Aim::TrackTo {
+            return Err(fail("only `track_to` takes `target_z`"));
+        }
+        if entry.influence.is_some_and(|i| !(0.0..=1.0).contains(&i)) {
+            return Err(fail("`influence` goes from 0 to 1"));
         }
     }
     Ok(())

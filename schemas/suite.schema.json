@@ -123,6 +123,38 @@
       },
       "additionalProperties": false
     },
+    "Aim": {
+      "description": "Which Blender constraint the turn follows.",
+      "oneOf": [
+        {
+          "description": "Turns the shortest way that points `track` at the camera.",
+          "type": "string",
+          "const": "damped_track"
+        },
+        {
+          "description": "Turns only around `lock`, as far as points `track` closest to the\ncamera: the usual way for trees, grass and flames.",
+          "type": "string",
+          "const": "locked_track"
+        },
+        {
+          "description": "Points `track` at the camera and keeps `up` upright.",
+          "type": "string",
+          "const": "track_to"
+        }
+      ]
+    },
+    "Axis": {
+      "description": "One of an object's or bone's own axes, as Blender names them.",
+      "type": "string",
+      "enum": [
+        "x",
+        "y",
+        "z",
+        "-x",
+        "-y",
+        "-z"
+      ]
+    },
     "BackgroundBlur": {
       "description": "How blurred the sky looks behind the scene, from 0 to 1.",
       "type": "number",
@@ -277,6 +309,13 @@
             "$ref": "#/$defs/ExpressionEntry"
           }
         },
+        "faces_camera": {
+          "description": "The character's objects and bones that turn towards the camera. The\nadd-on writes them from the skins and the armature.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FacesCamera"
+          }
+        },
         "model": {
           "description": "Path to the model (the armature), relative to this file. Only needed\nwhen more than one .glb/.gltf sits next to this file. Without a model\nfile at all, the armature comes from the default skin, since every\nskin carries a copy of it.",
           "type": [
@@ -410,6 +449,13 @@
           ],
           "format": "float"
         },
+        "faces_camera": {
+          "description": "The environment's objects and bones that turn towards the camera.\nThe add-on writes them from its constraints.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FacesCamera"
+          }
+        },
         "fog": {
           "description": "Boxes of fog, keyed by the name of their object in the environment's\nfile: in Blender, usually a cube with a Principled Volume material. The\nfog fills the object's bounding box, or the 2 m cube Blender draws for\nan empty, and moves, turns and scales with it. The sky lights fog\nevenly; lights also cast light shafts through it.",
           "type": "object",
@@ -525,6 +571,84 @@
           "type": "string",
           "const": "drawn"
         }
+      ]
+    },
+    "FacesCamera": {
+      "description": "An object or bone that turns towards the camera, as a Blender Damped Track,\nLocked Track or Track To constraint aimed at a camera turns it. Whichever\ncamera a stage shows counts, the orbit camera too, wherever it moves. The\nturn comes last, after the object's own animation, as in Blender. Axes are\nBlender's, in the object's or bone's own space.",
+      "type": "object",
+      "properties": {
+        "armature": {
+          "description": "The armature object a `bone` is on, by its name in Blender.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "bone": {
+          "description": "A bone of `armature`, instead of an object.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "constraint": {
+          "$ref": "#/$defs/Aim"
+        },
+        "influence": {
+          "description": "How much of the turn is made, from 0 to 1. Defaults to 1.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0
+        },
+        "lock": {
+          "description": "For `locked_track`: the axis it turns around, which stays put.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Axis"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "object": {
+          "description": "The object, by its name in Blender.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "target_z": {
+          "description": "For `track_to`: keep `up` towards the camera's own Z axis instead,\nas Blender's Target Z does. Defaults to false.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "track": {
+          "description": "The axis that points at the camera.",
+          "$ref": "#/$defs/Axis"
+        },
+        "up": {
+          "description": "For `track_to`: the axis kept pointing up, towards Blender's +Z.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Axis"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "constraint",
+        "track"
       ]
     },
     "Fog": {

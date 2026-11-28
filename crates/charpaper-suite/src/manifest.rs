@@ -187,6 +187,80 @@ pub struct CharacterSection {
     /// name on whichever skin is worn and loops while chosen.
     #[serde(default)]
     pub expressions: BTreeMap<String, ExpressionEntry>,
+    /// The character's objects and bones that turn towards the camera. The
+    /// add-on writes them from the skins and the armature.
+    #[serde(default)]
+    pub faces_camera: Vec<FacesCamera>,
+}
+
+/// An object or bone that turns towards the camera, as a Blender Damped Track,
+/// Locked Track or Track To constraint aimed at a camera turns it. Whichever
+/// camera a stage shows counts, the orbit camera too, wherever it moves. The
+/// turn comes last, after the object's own animation, as in Blender. Axes are
+/// Blender's, in the object's or bone's own space.
+#[derive(Deserialize, JsonSchema, Debug, Clone, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct FacesCamera {
+    /// The object, by its name in Blender.
+    pub object: Option<String>,
+    /// The armature object a `bone` is on, by its name in Blender.
+    pub armature: Option<String>,
+    /// A bone of `armature`, instead of an object.
+    pub bone: Option<String>,
+    pub constraint: Aim,
+    /// The axis that points at the camera.
+    pub track: Axis,
+    /// For `locked_track`: the axis it turns around, which stays put.
+    pub lock: Option<Axis>,
+    /// For `track_to`: the axis kept pointing up, towards Blender's +Z.
+    pub up: Option<Axis>,
+    /// For `track_to`: keep `up` towards the camera's own Z axis instead,
+    /// as Blender's Target Z does. Defaults to false.
+    pub target_z: Option<bool>,
+    /// How much of the turn is made, from 0 to 1. Defaults to 1.
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub influence: Option<f32>,
+}
+
+/// Which Blender constraint the turn follows.
+#[derive(Deserialize, JsonSchema, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Aim {
+    /// Turns the shortest way that points `track` at the camera.
+    DampedTrack,
+    /// Turns only around `lock`, as far as points `track` closest to the
+    /// camera: the usual way for trees, grass and flames.
+    LockedTrack,
+    /// Points `track` at the camera and keeps `up` upright.
+    TrackTo,
+}
+
+/// One of an object's or bone's own axes, as Blender names them.
+#[derive(Deserialize, JsonSchema, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Axis {
+    #[serde(rename = "x")]
+    X,
+    #[serde(rename = "y")]
+    Y,
+    #[serde(rename = "z")]
+    Z,
+    #[serde(rename = "-x")]
+    NegX,
+    #[serde(rename = "-y")]
+    NegY,
+    #[serde(rename = "-z")]
+    NegZ,
+}
+
+impl Axis {
+    // Which line it lies along, whichever way it points.
+    pub fn line(self) -> usize {
+        match self {
+            Self::X | Self::NegX => 0,
+            Self::Y | Self::NegY => 1,
+            Self::Z | Self::NegZ => 2,
+        }
+    }
 }
 
 /// The loop everything plays on, as Blender's timeline: the scene's frame
@@ -638,6 +712,10 @@ pub struct EnvironmentEntry {
     /// Wind that blows the character's physics chains while this
     /// environment shows, as a Wind force field in Blender would.
     pub wind: Option<Wind>,
+    /// The environment's objects and bones that turn towards the camera.
+    /// The add-on writes them from its constraints.
+    #[serde(default)]
+    pub faces_camera: Vec<FacesCamera>,
 }
 
 /// Wind on the character's physics chains. Gusts roll along with it, so

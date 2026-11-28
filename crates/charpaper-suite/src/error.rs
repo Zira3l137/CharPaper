@@ -75,4 +75,7 @@ pub enum SuiteError {
     Wind { environment: String, problem: String },
     #[error("physics {name:?}: {problem}")]
     Physics { name: String, problem: String },
+
+    #[error("{owner} faces the camera, but {problem}")]
+    FacesCamera { owner: String, problem: String },
 }

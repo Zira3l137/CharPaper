@@ -5,6 +5,8 @@ use std::path::PathBuf;
 
 use charpaper_pack::PackWriter;
 use charpaper_suite::ActorClip;
+use charpaper_suite::Aim;
+use charpaper_suite::Axis;
 use charpaper_suite::ChainCursor;
 use charpaper_suite::ClipMode;
 use charpaper_suite::EyeKind;
@@ -192,6 +194,7 @@ fn comparable(suite: &Suite) -> String {
         + &format!("{:?}", (&suite.default_camera, &suite.environments, &suite.default_environment))
         + &format!("{:?}", (&suite.luts, &suite.post, &suite.camera, &suite.gaze))
         + &format!("{:?}", (&suite.hotspots, &suite.physics, &suite.blended))
+        + &format!("{:?}", &suite.faces_camera)
 }
 
 impl Drop for Fixture {
@@ -905,6 +908,85 @@ fn physics_that_cannot_work_is_refused() {
         fixture.write("suite.toml", format!("schema = 2\n{physics}\n"));
         let err = fixture.load().unwrap_err().to_string();
         assert!(err.contains(problem), "{physics}: {err}");
+    }
+}
+
+#[test]
+fn objects_and_bones_can_face_the_camera() {
+    let manifest = r#"schema = 2
+
+[[character.faces_camera]]
+object = "Halo"
+constraint = "damped_track"
+track = "-y"
+
+[[environments.stage.faces_camera]]
+armature = "Banner rig"
+bone = "Flag"
+constraint = "locked_track"
+track = "y"
+lock = "z"
+influence = 0.5
+
+[[environments.stage.faces_camera]]
+object = "Sign"
+constraint = "track_to"
+track = "-z"
+up = "y"
+target_z = true
+"#;
+    let suite = Fixture::new("facing", manifest).load().unwrap();
+    let halo = &suite.faces_camera[0];
+    assert_eq!(
+        (halo.object.as_deref(), halo.constraint, halo.track),
+        (Some("Halo"), Aim::DampedTrack, Axis::NegY)
+    );
+    let facing = &suite.environments[0].settings.faces_camera;
+    assert_eq!(
+        (facing[0].bone.as_deref(), facing[0].lock, facing[0].influence),
+        (Some("Flag"), Some(Axis::Z), Some(0.5))
+    );
+    assert_eq!((facing[1].up, facing[1].target_z), (Some(Axis::Y), Some(true)));
+}
+
+#[test]
+fn facing_the_camera_in_a_way_blender_would_refuse_is_refused() {
+    let broken = [
+        ("constraint = \"damped_track\"\ntrack = \"y\"", "needs an `object`"),
+        (
+            "object = \"A\"\nbone = \"B\"\nconstraint = \"damped_track\"\ntrack = \"y\"",
+            "needs an `object`",
+        ),
+        ("bone = \"B\"\nconstraint = \"damped_track\"\ntrack = \"y\"", "needs an `object`"),
+        ("object = \"A\"\nconstraint = \"locked_track\"\ntrack = \"y\"", "needs a `lock` axis"),
+        (
+            "object = \"A\"\nconstraint = \"locked_track\"\ntrack = \"z\"\nlock = \"-z\"",
+            "on one line",
+        ),
+        ("object = \"A\"\nconstraint = \"track_to\"\ntrack = \"y\"", "needs an `up` axis"),
+        ("object = \"A\"\nconstraint = \"track_to\"\ntrack = \"-y\"\nup = \"y\"", "on one line"),
+        (
+            "object = \"A\"\nconstraint = \"damped_track\"\ntrack = \"y\"\nup = \"z\"",
+            "takes no `lock` or `up`",
+        ),
+        (
+            "object = \"A\"\nconstraint = \"damped_track\"\ntrack = \"y\"\ntarget_z = true",
+            "only `track_to`",
+        ),
+        (
+            "object = \"A\"\nconstraint = \"damped_track\"\ntrack = \"y\"\ninfluence = 2",
+            "from 0 to 1",
+        ),
+        (
+            "object = \"A\"\nconstraint = \"damped_track\"\ntrack = \"w\"",
+            "not a valid suite manifest",
+        ),
+    ];
+    let fixture = Fixture::new("bad-facing", "schema = 2");
+    for (entry, problem) in broken {
+        fixture.write("suite.toml", format!("schema = 2\n[[character.faces_camera]]\n{entry}\n"));
+        let err = fixture.load().unwrap_err().to_string();
+        assert!(err.contains(problem), "{entry}: {err}");
     }
 }
 
