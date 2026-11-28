@@ -36,4 +36,4 @@ scene's frame range moves in step with the character's idle, and starts over wit
 
 ---
 
-← [Fog and light shafts](fog.md) · [All recipes](../making-a-character.md#recipes) · [Sounds](sounds.md) →
+← [Things that face the camera](facing-camera.md) · [All recipes](../making-a-character.md#recipes) · [Sounds](sounds.md) →

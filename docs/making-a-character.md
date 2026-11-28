@@ -290,6 +290,7 @@ the app makes of it.
 | [A sky](recipes/sky.md) | The panorama that lights the scene and shows behind it. |
 | [A sun that matches the sky](recipes/sun.md) | A Sun light whose shadows follow the sky as it turns. |
 | [Fog and light shafts](recipes/fog.md) | Fog boxes, patchy noise, and which lights show in them. |
+| [Things that face the camera](recipes/facing-camera.md) | Sprites, cards and signs that turn to whichever camera shows the scene. |
 | [A camera](recipes/camera.md) | Your own cameras, their movement and depth of field. |
 | [Sounds](recipes/sounds.md) | Sounds on clips, music and background sound. |
 | [A color grade (LUT)](recipes/lut.md) | `.cube` files for the picture. |

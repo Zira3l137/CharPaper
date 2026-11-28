@@ -29,4 +29,4 @@ a **Principled Volume** plugged into *Volume*, and nothing in *Surface*.
 
 ---
 
-← [A sun that matches the sky](sun.md) · [All recipes](../making-a-character.md#recipes) · [A camera](camera.md) →
+← [A sun that matches the sky](sun.md) · [All recipes](../making-a-character.md#recipes) · [Things that face the camera](facing-camera.md) →

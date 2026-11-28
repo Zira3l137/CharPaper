@@ -35,6 +35,7 @@ For 3D artists working in Blender.
 - [A sky](recipes/sky.md): the panorama that lights the scene and shows behind it.
 - [A sun that matches the sky](recipes/sun.md): a Sun light whose shadows follow the sky as it turns.
 - [Fog and light shafts](recipes/fog.md): fog boxes, patchy noise, and which lights show in them.
+- [Things that face the camera](recipes/facing-camera.md): sprites, cards and signs that turn to whichever camera shows the scene.
 - [A camera](recipes/camera.md): your own cameras, their movement and depth of field.
 - [Sounds](recipes/sounds.md): sounds on animations, music and background sound.
 - [A color grade (LUT)](recipes/lut.md): `.cube` files for the picture.
