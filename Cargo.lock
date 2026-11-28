@@ -1891,7 +1891,7 @@ checksum = "f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527"
 
 [[package]]
 name = "charpaper"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "anyhow",
  "bevy",
@@ -1913,7 +1913,7 @@ dependencies = [
 
 [[package]]
 name = "charpaper-anim"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "glam",
  "gltf",
@@ -1924,7 +1924,7 @@ dependencies = [
 
 [[package]]
 name = "charpaper-audio"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "bevy",
  "bevy_audio",
@@ -1934,7 +1934,7 @@ dependencies = [
 
 [[package]]
 name = "charpaper-bake"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "charpaper-suite",
  "image",
@@ -1944,7 +1944,7 @@ dependencies = [
 
 [[package]]
 name = "charpaper-drivers"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "glam",
  "serde",
@@ -1953,14 +1953,14 @@ dependencies = [
 
 [[package]]
 name = "charpaper-gaze"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "glam",
 ]
 
 [[package]]
 name = "charpaper-gltf"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "charpaper-anim",
  "glam",
@@ -1970,7 +1970,7 @@ dependencies = [
 
 [[package]]
 name = "charpaper-monitor"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "bevy",
  "sysinfo",
@@ -1979,7 +1979,7 @@ dependencies = [
 
 [[package]]
 name = "charpaper-pack"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "blake3",
  "thiserror 2.0.20",
@@ -1988,7 +1988,7 @@ dependencies = [
 
 [[package]]
 name = "charpaper-py"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "charpaper-bake",
  "charpaper-gltf",
@@ -2000,7 +2000,7 @@ dependencies = [
 
 [[package]]
 name = "charpaper-scene"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "bevy",
  "blocking",
@@ -2019,7 +2019,7 @@ dependencies = [
 
 [[package]]
 name = "charpaper-settings"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "bevy",
  "charpaper-suite",
@@ -2029,7 +2029,7 @@ dependencies = [
 
 [[package]]
 name = "charpaper-suite"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "charpaper-pack",
  "gltf",
@@ -2043,7 +2043,7 @@ dependencies = [
 
 [[package]]
 name = "charpaper-tray"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "tracing",
  "tray-icon",
@@ -2052,7 +2052,7 @@ dependencies = [
 
 [[package]]
 name = "charpaper-ui"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "bevy",
  "charpaper-monitor",
@@ -2066,7 +2066,7 @@ dependencies = [
 
 [[package]]
 name = "charpaper-update"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "flate2",
  "semver",
@@ -2081,7 +2081,7 @@ dependencies = [
 
 [[package]]
 name = "charpaper-wallpaper"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "raw-window-handle",
  "thiserror 2.0.20",
@@ -2089,7 +2089,7 @@ dependencies = [
 
 [[package]]
 name = "charpaper-windows"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "charpaper-wallpaper",
  "clap",
