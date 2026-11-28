@@ -73,6 +73,13 @@ pub(crate) fn page() -> impl Bundle {
             Section::Sound,
             children![
                 Setting {
+                    label: |l| fl!(l, "label-mute"),
+                    help: |l| fl!(l, "help-mute"),
+                    show: |w, l| Some(switch(l, w.resource::<Volumes>().muted)),
+                    change: |w, step| flip(&mut w.resource_mut::<Volumes>().muted, step),
+                }
+                .switch(),
+                Setting {
                     label: |l| fl!(l, "label-master-volume"),
                     help: |l| fl!(l, "help-master-volume"),
                     show: |w, _| Some(volume(w.resource::<Volumes>().master)),

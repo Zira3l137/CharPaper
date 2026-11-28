@@ -156,6 +156,7 @@ value-strength-strong = Strong
 ## Sound tab
 
 section-sound = SOUND
+label-mute = Mute
 label-master-volume = All sound
 label-music-volume = Music
 label-ambience-volume = Ambience
@@ -396,6 +397,7 @@ help-this-monitor = The stage this monitor shows. Each stage has its own charact
 help-monitor-tile = Your monitors, side by side as they stand. Click one to pick what it shows, under them.
 help-monitor-shows = What the monitor picked above shows: a stage, or nothing with Off. The last monitor showing the wallpaper can't be turned off.
 help-layout = For this monitor's stage. Mirror shows the whole scene on each of its monitors. Span spreads one wide view across them, as if they were a single screen.
+help-mute = Silences all sound and keeps the volumes for when it's off again. Mute in the tray menu is the same switch.
 help-master-volume = How loud all of CharPaper's sound is.
 help-music-volume = How loud the environment's music is.
 help-ambience-volume = How loud the environment's background sounds are, such as rain or wind.

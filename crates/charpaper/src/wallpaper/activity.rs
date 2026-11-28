@@ -4,6 +4,7 @@ use bevy::ecs::system::NonSendMarker;
 use bevy::prelude::*;
 use charpaper_scene::Screen;
 use charpaper_scene::Unseen;
+use charpaper_settings::PausedByUser;
 use charpaper_settings::RenderSettings;
 
 use crate::wallpaper::Backend;
@@ -25,7 +26,9 @@ pub(crate) struct ActivityPlugin;
 
 impl Plugin for ActivityPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<Paused>().add_systems(Update, poll_activity.in_set(ReadActivity));
+        app.init_resource::<Paused>()
+            .init_resource::<PausedByUser>()
+            .add_systems(Update, poll_activity.in_set(ReadActivity));
     }
 }
 
@@ -40,10 +43,12 @@ fn poll_activity(
     mut backend: ResMut<Backend>,
     settings: Res<RenderSettings>,
     desktop_down: Res<DesktopDown>,
+    by_user: Res<PausedByUser>,
     mut paused: ResMut<Paused>,
 ) {
     *since += time.delta();
-    if *since < ACTIVITY_POLL && !settings.is_changed() && !desktop_down.is_changed() {
+    let changed = settings.is_changed() || desktop_down.is_changed() || by_user.is_changed();
+    if *since < ACTIVITY_POLL && !changed {
         return;
     }
     *since = Duration::ZERO;
@@ -62,6 +67,8 @@ fn poll_activity(
     }
     let reason = if desktop_down.0 {
         Some("the desktop is gone")
+    } else if by_user.0 {
+        Some("paused from the tray")
     } else if activity.away {
         Some("nobody is at the screen")
     } else if settings.pause_when_fullscreen && activity.fullscreen_app {

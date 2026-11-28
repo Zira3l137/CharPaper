@@ -82,7 +82,7 @@ pub enum Layer {
 }
 
 pub(crate) fn master_volume(volumes: &Volumes) -> f32 {
-    volumes.master.clamp(0.0, 1.0)
+    if volumes.muted { 0.0 } else { volumes.master.clamp(0.0, 1.0) }
 }
 
 pub(crate) fn layer_volume(volumes: &Volumes, layer: Layer) -> f32 {

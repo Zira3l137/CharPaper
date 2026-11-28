@@ -50,3 +50,7 @@ pub enum OpenRequest {
     // The guide on where to get a character, or how to make one.
     CharacterGuide,
 }
+
+// The viewer paused the app, from the tray. Not saved: the next start plays as usual.
+#[derive(Resource, Default, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PausedByUser(pub bool);
