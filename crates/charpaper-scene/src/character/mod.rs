@@ -35,7 +35,10 @@ impl Plugin for CharacterPlugin {
             .add_systems(PostUpdate, drivers::drive_shape_keys.after(TransformSystems::Propagate))
             .add_systems(
                 PostUpdate,
-                physics::swing.after(crate::gaze::aim).before(TransformSystems::Propagate),
+                physics::swing
+                    .after(crate::gaze::aim)
+                    .after(crate::facing::face_camera)
+                    .before(TransformSystems::Propagate),
             )
             .add_systems(
                 PostUpdate,

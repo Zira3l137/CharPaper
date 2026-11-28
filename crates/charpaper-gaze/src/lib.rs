@@ -8,6 +8,7 @@
 //! the functions for bones fit onto a chain of them.
 
 mod bones;
+mod face;
 mod frame;
 mod look;
 mod share;
@@ -17,6 +18,10 @@ pub use bones::carried;
 pub use bones::turn_from_rest;
 pub use bones::turned_by;
 pub use bones::turned_from_rest;
+pub use face::Eye;
+pub use face::Facing;
+pub use face::face;
+pub use face::from_blender;
 pub use frame::Frame;
 pub use frame::front_from_eyes;
 pub use look::View;

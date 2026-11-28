@@ -9,6 +9,7 @@ mod config;
 mod depth_of_field;
 mod dither;
 mod environment;
+mod facing;
 mod fog;
 mod gaze;
 mod hotspots;
@@ -132,6 +133,7 @@ impl Plugin for ScenePlugin {
                 soundscape::SoundscapePlugin,
                 span::SpanPlugin,
                 strokes::StrokesPlugin,
+                facing::FacingPlugin,
             ));
     }
 }
