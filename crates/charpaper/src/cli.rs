@@ -1,4 +1,6 @@
+use std::ffi::OsString;
 use std::path::PathBuf;
+use std::time::Duration;
 
 use charpaper_update::Version;
 use clap::Parser;
@@ -71,6 +73,13 @@ pub struct Cli {
     #[arg(long, value_name = "VERSION")]
     pub update_from: Option<Version>,
 
+    /// Crash on purpose this many seconds after starting, to test that the
+    /// keeper starts the app again. The app it starts crashes too, so this
+    /// also shows the keeper giving up after a few.
+    #[cfg(feature = "diagnostics")]
+    #[arg(long, value_name = "SECONDS")]
+    pub crash_after: Option<f32>,
+
     /// Do not replay the mouse input the desktop keeps from the wallpaper.
     ///
     /// The wallpaper still renders; it just stops reacting to the mouse.
@@ -95,6 +104,12 @@ pub struct Cli {
     pub keep_desktop: Option<u32>,
     #[arg(long, hide = true, requires = "keep_desktop")]
     pub orphaned: bool,
+    // Crashes in a row before this run, which a keeper started. A keeper is told it too.
+    #[arg(long, hide = true, value_name = "COUNT", default_value_t = 0)]
+    pub after_crash: u32,
+    // What a keeper starts the app with again: everything after `--`.
+    #[arg(last = true, hide = true, requires = "keep_desktop")]
+    pub app_args: Vec<OsString>,
 }
 
 impl Cli {
@@ -115,6 +130,16 @@ impl Cli {
 
     #[cfg(not(feature = "diagnostics"))]
     pub fn update_from(&self) -> Option<Version> {
+        None
+    }
+
+    #[cfg(feature = "diagnostics")]
+    pub fn crash_after(&self) -> Option<Duration> {
+        self.crash_after.map(Duration::from_secs_f32)
+    }
+
+    #[cfg(not(feature = "diagnostics"))]
+    pub fn crash_after(&self) -> Option<Duration> {
         None
     }
 }

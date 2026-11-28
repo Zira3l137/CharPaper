@@ -94,7 +94,11 @@ pub fn run(mut config: AppConfig) -> Result<()> {
         .add_plugins((
             SoundPlugin,
             MonitorPlugin,
-            WallpaperPlugin { config: config.wallpaper.clone(), backend: config.backend.clone() },
+            WallpaperPlugin {
+                config: config.wallpaper.clone(),
+                backend: config.backend.clone(),
+                after_crash: config.after_crash,
+            },
             ScenePlugin { config: config.scene.clone() },
             SettingsPanelPlugin { config: config.ui.clone() },
             PacingPlugin,
@@ -122,6 +126,13 @@ pub fn run(mut config: AppConfig) -> Result<()> {
         installer: installer.clone(),
         restart: restart.clone(),
     });
+    if let Some(after) = config.crash_after {
+        app.add_systems(Update, move |time: Res<Time<Real>>| {
+            if time.elapsed() > after {
+                panic!("crashing on purpose, as --crash-after asked");
+            }
+        });
+    }
     if config.benchmark {
         app.add_plugins(BenchmarkPlugin { results: exe_dir.join(benchmark::RESULTS_FILE) });
     } else {

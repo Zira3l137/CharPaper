@@ -18,6 +18,17 @@ pub struct DesktopActivity {
     pub on_battery: bool,
 }
 
+// How the app's process ended, as its keeper saw it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ending {
+    // It quit by itself, and left the desktop as it was.
+    Clean,
+    // It crashed, so it's worth starting again.
+    Crashed,
+    // Someone ended it, or it was gone before it could be watched.
+    Ended,
+}
+
 // How the attached windows stand with the desktop. The desktop can restart under them, as
 // Explorer does after a crash or an update.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -88,13 +99,14 @@ pub trait WallpaperBackend: Send + Sync + 'static {
     fn detach(&mut self, _window: WindowKey) {}
 
     // The app is quitting: take every window off the desktop and leave it as it was. Called
-    // while the windows still exist. A process that is killed or crashes never gets here, so
-    // when that leaves something behind, the backend asks for a keeper.
+    // while the windows still exist. A process that is killed or crashes never gets here; the
+    // keeper calls `tidy` for it instead.
     fn release(&mut self) {}
 
-    // Whether a process that ends without `release` leaves something on the desktop. If so,
-    // once a window is attached the app leaves a keeper process running, which calls `keep`.
-    fn needs_keeper(&self) -> bool {
+    // Whether a keeper can watch the app from a process of its own. If so, once a window is
+    // attached the app leaves one running, which calls `watch_app`, then `tidy` when the app
+    // ended badly, and starts the app again after a crash.
+    fn can_keep(&self) -> bool {
         false
     }
 
@@ -104,9 +116,13 @@ pub trait WallpaperBackend: Send + Sync + 'static {
         keeper.spawn().map(drop)
     }
 
-    // The keeper's work, in a process of its own: wait for the app's process to end, and if
-    // it ended without `release`, put the desktop right.
-    fn keep(&mut self, _app: u32) {}
+    // The keeper's wait, in a process of its own: until the app's process ends.
+    fn watch_app(&mut self, _app: u32) -> Ending {
+        Ending::Ended
+    }
+
+    // After the app ended without `release`: put right what it left on the desktop.
+    fn tidy(&mut self) {}
 
     // Every monitor, freshly read. Polled about once a second. Empty when the backend can't
     // tell, which leaves the app to Bevy's own list: it has no lasting ids and can miss a

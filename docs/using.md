@@ -224,9 +224,13 @@ Some things to know:
 - **The taskbar and icons vanished for a moment.** Windows Explorer restarted, after an
   update or a crash. CharPaper puts itself back behind the icons once they return, and if
   Explorer took its picture with it, CharPaper starts again on its own, as it was.
+- **CharPaper crashed.** A small helper starts it again a few seconds later, which is why
+  Task Manager shows a second `charpaper.exe`. If it crashes three times in a row, each
+  soon after starting, the helper gives up and leaves it closed: `charpaper.log` then
+  says what happened on the last try. Ending CharPaper from Task Manager isn't a
+  crash, so it stays closed.
 - **A frozen picture stays on the desktop after a crash.** On Windows versions where that
-  can happen, CharPaper leaves a small helper running to clean it up, which is why Task
-  Manager may show a second `charpaper.exe`. If the picture stays anyway, start CharPaper
+  can happen, the same helper cleans it up. If the picture stays anyway, start CharPaper
   and quit it with the power button at the top of the panel.
 - **Settings went back to defaults.** `state.toml` couldn't be read. CharPaper sets a
   broken one aside as `state.toml.bad` instead of deleting it.

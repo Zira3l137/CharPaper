@@ -15,6 +15,7 @@ use charpaper_wallpaper::WindowKey;
 
 pub(crate) use activity::Paused;
 pub(crate) use activity::ReadActivity;
+pub use keeper::KeeperArgs;
 pub use keeper::keep_desktop;
 pub use platform::BackendOptions;
 #[cfg(feature = "diagnostics")]
@@ -27,13 +28,19 @@ pub use platform::inspect_report;
 pub struct WallpaperPlugin {
     pub config: WallpaperConfig,
     pub backend: BackendOptions,
+    // Crashes in a row before this run, when a keeper started it.
+    pub after_crash: u32,
 }
 
 impl Plugin for WallpaperPlugin {
     fn build(&self, app: &mut App) {
         let backend = platform::create_backend(self.backend.clone());
         info!("wallpaper backend: {}", backend.name());
+        if self.after_crash > 0 {
+            warn!("started again after a crash ({} in a row)", self.after_crash);
+        }
         app.insert_resource(WallpaperSettings(self.config.clone()))
+            .insert_resource(CrashesInARow(self.after_crash))
             .insert_resource(Backend(backend))
             .add_plugins((
                 monitors::MonitorsPlugin,
@@ -63,3 +70,7 @@ struct WallpaperSettings(WallpaperConfig);
 
 #[derive(Resource)]
 struct Backend(Box<dyn WallpaperBackend>);
+
+// Handed on to the keeper, which stops starting the app again after a few.
+#[derive(Resource)]
+struct CrashesInARow(u32);

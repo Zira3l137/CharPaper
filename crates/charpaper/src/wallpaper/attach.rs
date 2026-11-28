@@ -11,6 +11,7 @@ use charpaper_wallpaper::WindowKey;
 
 use crate::pacing::FrameAlarm;
 use crate::wallpaper::Backend;
+use crate::wallpaper::CrashesInARow;
 use crate::wallpaper::WallpaperSettings;
 use crate::wallpaper::input::PointerOnDesktop;
 use crate::wallpaper::input::PointerSourceResource;
@@ -140,6 +141,7 @@ fn place_windows(
 fn start_keeper(
     _main_thread: NonSendMarker,
     backend: Res<Backend>,
+    crashes: Res<CrashesInARow>,
     windows: Query<&Attachment>,
     mut started: Local<bool>,
 ) {
@@ -147,8 +149,8 @@ fn start_keeper(
         return;
     }
     *started = true;
-    if backend.0.needs_keeper() {
-        keeper::start(backend.0.as_ref());
+    if backend.0.can_keep() {
+        keeper::start(backend.0.as_ref(), crashes.0);
     }
 }
 

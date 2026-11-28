@@ -9,6 +9,7 @@ use std::sync::PoisonError;
 use charpaper_wallpaper::DesktopActivity;
 use charpaper_wallpaper::DesktopCheck;
 use charpaper_wallpaper::DesktopMonitor;
+use charpaper_wallpaper::Ending;
 use charpaper_wallpaper::PointerSource;
 use charpaper_wallpaper::RawWindowHandle;
 use charpaper_wallpaper::ScreenArea;
@@ -113,9 +114,8 @@ impl WallpaperBackend for WindowsBackend {
         desktop::leave(&gone);
     }
 
-    // The raised desktop of newer Windows 11 shows no ghost.
-    fn needs_keeper(&self) -> bool {
-        !desktop::find_shell_windows().raised_desktop
+    fn can_keep(&self) -> bool {
+        true
     }
 
     // Out of the app's job when the job allows it, since a job can end all its processes at
@@ -128,12 +128,22 @@ impl WallpaperBackend for WindowsBackend {
         }
     }
 
-    // Exit code 0 is a clean quit, which repainted already. Any other, or a process gone
-    // before it could be watched, may have left the ghost.
-    fn keep(&mut self, app: u32) {
-        if sys::wait_for_exit(app) != Some(0) {
-            desktop::repaint();
+    // 101 is a Rust panic that unwinds. A crash otherwise ends the process with an NTSTATUS
+    // error, whose top two bits are set: an access violation, a stack overflow, or the
+    // fail-fast that panic = "abort" ends with. Ended by someone, it gets 1 from Task Manager
+    // and taskkill, and -1 from PowerShell's Stop-Process, which has those bits set too.
+    fn watch_app(&mut self, app: u32) -> Ending {
+        match sys::wait_for_exit(app) {
+            Some(0) => Ending::Clean,
+            Some(u32::MAX) => Ending::Ended,
+            Some(code) if code == 101 || code >> 30 == 0b11 => Ending::Crashed,
+            _ => Ending::Ended,
         }
+    }
+
+    // A ghost of the windows may be left. Only the classic desktop shows one; repaint knows.
+    fn tidy(&mut self) {
+        desktop::repaint();
     }
 
     fn monitors(&mut self) -> Vec<DesktopMonitor> {

@@ -62,8 +62,9 @@ pub fn start_again(exe: &Path) -> io::Result<()> {
 
 // This run's arguments, less those state.toml now answers instead: the mode, and the suite and
 // language, which the panel may have changed since. A version to pretend to be goes too, or an
-// update would be offered again after installing it.
-fn kept_args() -> Vec<OsString> {
+// update would be offered again after installing it, and so do a benchmark and a count of
+// crashes, which belong to this run only.
+pub(crate) fn kept_args() -> Vec<OsString> {
     let mut args = std::env::args_os().skip(1);
     let mut kept = Vec::new();
     while let Some(arg) = args.next() {
@@ -71,8 +72,8 @@ fn kept_args() -> Vec<OsString> {
         // `--suite=alice` holds its value; `--suite alice` has it in the next argument.
         let (name, joined) = text.split_once('=').map_or((&*text, false), |(n, _)| (n, true));
         match name {
-            "--windowed" | "--dry-run" => {}
-            "--suite" | "--language" | "--update-from" => {
+            "--windowed" | "--dry-run" | "--benchmark" => {}
+            "--suite" | "--language" | "--update-from" | "--after-crash" => {
                 if !joined {
                     args.next();
                 }

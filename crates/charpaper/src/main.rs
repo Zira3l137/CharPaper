@@ -21,6 +21,7 @@ use mimalloc::MiMalloc;
 
 use crate::cli::Cli;
 use crate::config::AppConfig;
+use crate::wallpaper::KeeperArgs;
 
 // Counted for the performance monitor's heap row.
 #[cfg(feature = "diagnostics")]
@@ -34,7 +35,12 @@ static ALLOCATOR: MiMalloc = MiMalloc;
 fn main() -> Result<()> {
     let args = Cli::parse();
     if let Some(app) = args.keep_desktop {
-        wallpaper::keep_desktop(app, args.orphaned);
+        wallpaper::keep_desktop(KeeperArgs {
+            app,
+            orphaned: args.orphaned,
+            crashes: args.after_crash,
+            app_args: args.app_args,
+        });
         return Ok(());
     }
     #[cfg(feature = "diagnostics")]

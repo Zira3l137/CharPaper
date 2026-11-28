@@ -11,6 +11,7 @@ mod unsupported;
 pub use backend::DesktopActivity;
 pub use backend::DesktopCheck;
 pub use backend::DesktopMonitor;
+pub use backend::Ending;
 pub use backend::ScreenArea;
 pub use backend::WallpaperBackend;
 pub use backend::WindowKey;

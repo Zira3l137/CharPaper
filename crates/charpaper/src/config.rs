@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use charpaper_scene::SceneConfig;
 use charpaper_settings::DisplayMode;
 use charpaper_ui::UiConfig;
@@ -24,6 +26,9 @@ pub struct AppConfig {
     // The version to check for updates as. None checks as this build, and not at all in a
     // debug build, which would replace target/'s executable.
     pub update_from: Option<Version>,
+    // Crashes in a row before this run, when a keeper started it.
+    pub after_crash: u32,
+    pub crash_after: Option<Duration>,
 }
 
 #[derive(Clone, Debug)]
@@ -53,6 +58,8 @@ impl AppConfig {
             log_file: cli.log_file || !cfg!(debug_assertions),
             benchmark: cli.benchmark,
             update_from: cli.update_from(),
+            after_crash: cli.after_crash,
+            crash_after: cli.crash_after(),
         };
 
         cfg.scene.suite = cli.suite.clone();
