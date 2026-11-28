@@ -20,6 +20,8 @@ bevy.workspace = true
 clap.workspace = true
 crossbeam-channel.workspace = true
 mimalloc.workspace = true
+# For counting graphics cards, which Bevy's renderer doesn't re-export the types of.
+wgpu.workspace = true
 
 [features]
 # Streams the time of every system and render pass to the Tracy profiler, for finding what

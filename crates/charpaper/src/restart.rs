@@ -8,11 +8,12 @@ use std::sync::atomic::Ordering;
 
 use bevy::prelude::*;
 use charpaper_settings::DisplayMode;
+use charpaper_settings::GraphicsCard;
 use charpaper_settings::SystemSettings;
 
 // A changed mode starts the app again rather than switching on the spot: a window is made for
 // one mode, with its styles, its parent and the windows beside it on other monitors all set up
-// for it. This run quits as the Quit button does, which takes the windows off the desktop and
+// for it. So does another graphics card, which the renderer picks only as it starts. This run quits as the Quit button does, which takes the windows off the desktop and
 // writes state.toml, and main starts the next once Bevy has finished.
 pub struct RestartPlugin {
     pub restart: Restart,
@@ -35,21 +36,22 @@ impl Restart {
 impl Plugin for RestartPlugin {
     fn build(&self, app: &mut App) {
         // Before Last, where quitting takes the windows off the desktop and saves.
-        app.insert_resource(self.restart.clone()).add_systems(PostUpdate, restart_on_new_mode);
+        app.insert_resource(self.restart.clone()).add_systems(PostUpdate, restart_when_needed);
     }
 }
 
-fn restart_on_new_mode(
+fn restart_when_needed(
     settings: Res<SystemSettings>,
     restart: Res<Restart>,
-    mut started_as: Local<Option<DisplayMode>>,
+    mut started_as: Local<Option<(DisplayMode, GraphicsCard)>>,
     mut exit: MessageWriter<AppExit>,
 ) {
-    let started_as = *started_as.get_or_insert(settings.mode);
-    if settings.mode == started_as || restart.asked() {
+    let now = (settings.mode, settings.graphics_card);
+    let started_as = *started_as.get_or_insert(now);
+    if now == started_as || restart.asked() {
         return;
     }
-    info!("restarting to show the scene as {:?}", settings.mode);
+    info!("restarting to show the scene as {:?}, on the {:?} graphics card", now.0, now.1);
     restart.ask();
     exit.write(AppExit::Success);
 }

@@ -47,7 +47,7 @@ point at its spot on the edge.
 | **Look** | **Lighting** (sky strength and rotation, whether the sun follows the sky, the background and its blur, shadows), **Color** (view transform, exposure, white balance, saturation, contrast, LUT), then an effect to a section: bloom, depth of field, fog, ambient occlusion, ink strokes, and film (vignette, grain, aberration). |
 | **Sound** | **Mute**, volume for everything, and for music, ambience and the character's sounds each. What's playing, which of the environment's tracks it is, and buttons under it for the playing order (in order, shuffle or repeat one), the track before, play and pause, and the next track. Under them, **Track** lists every track to pick one from. |
 | **Performance** | The quality preset, frame rate limit and render scale, when to pause, and in **Advanced** what the presets set one by one, with the performance overlay. |
-| **Settings** | Wallpaper or window, start with Windows, updates, monitors, and the panel's language, colors, size, side and auto-hiding button. |
+| **Settings** | Wallpaper or window, the graphics card on a computer with two, start with Windows, updates, monitors, and the panel's language, colors, size, side and auto-hiding button. |
 
 A row only shows when it has something to offer. No camera row means the character has no
 extra cameras; no **Follow cursor** row means its author didn't set gaze up, and no
@@ -77,6 +77,10 @@ that mix of yours while you try a preset, and picking **Custom** brings it back.
 stage has its own preset, except for shadow quality: every stage shares it, so a preset
 picked on one monitor changes shadows on all of them. While a preset keeps an effect
 off, its row shows Off; turning it up brings it back at the character's own amount.
+
+On a laptop with two graphics cards, CharPaper draws on the faster one. **Settings → App →
+Graphics card** switches it to the power-saving one, often built into the processor, which
+spends less battery; CharPaper restarts to switch.
 
 If your computer struggles, pick **Fastest** or **Moderate**. To fine-tune instead, lower
 **Render scale**, set **Shadow quality** to Low, turn on **Fog jitter** and lower **Fog

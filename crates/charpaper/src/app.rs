@@ -2,6 +2,9 @@ use anyhow::Context;
 use anyhow::Result;
 use anyhow::bail;
 use bevy::prelude::*;
+use bevy::render::RenderPlugin;
+use bevy::render::settings::RenderCreation;
+use bevy::render::settings::WgpuSettings;
 use bevy::window::PresentMode;
 use bevy::window::WindowLevel;
 use bevy::window::WindowResolution;
@@ -12,6 +15,7 @@ use charpaper_scene::CHARACTERS_SOURCE;
 use charpaper_scene::ScenePlugin;
 use charpaper_scene::suite_source;
 use charpaper_settings::DisplayMode;
+use charpaper_settings::GraphicsCard;
 use charpaper_settings::STATE_FILE;
 use charpaper_ui::SettingsPanelPlugin;
 use charpaper_update::Version;
@@ -20,6 +24,8 @@ use crate::benchmark;
 use crate::benchmark::BenchmarkPlugin;
 use crate::config::AppConfig;
 use crate::config::WindowConfig;
+use crate::gpu;
+use crate::gpu::GpuPlugin;
 use crate::logging;
 use crate::login::LoginPlugin;
 use crate::open::OpenPlugin;
@@ -83,7 +89,8 @@ pub fn run(mut config: AppConfig) -> Result<()> {
         .add_plugins(
             DefaultPlugins
                 .set(WindowPlugin { primary_window: Some(window(&config.window)), ..default() })
-                .set(logging::plugin(config.log)),
+                .set(logging::plugin(config.log))
+                .set(renderer(state.system.graphics_card)),
         )
         // The plugins below start from defaults wherever these aren't inserted first.
         .insert_resource(state.system)
@@ -105,6 +112,7 @@ pub fn run(mut config: AppConfig) -> Result<()> {
             PacingPlugin,
             LoginPlugin { exe: exe.clone() },
             OpenPlugin { characters_dir: config.scene.characters_dir.clone() },
+            GpuPlugin,
         ));
     if let Some(err) = log_problem {
         warn!("cannot write {}: {err}", exe_dir.join(logging::LOG_FILE).display());
@@ -160,6 +168,16 @@ pub fn run(mut config: AppConfig) -> Result<()> {
         AppExit::Success => Ok(()),
         AppExit::Error(code) => bail!("bevy exited with status {code}"),
     }
+}
+
+// Bevy's own settings, but for which graphics card draws, which it would take from
+// WGPU_POWER_PREF. That still wins when set, for trying a card out.
+fn renderer(card: GraphicsCard) -> RenderPlugin {
+    let mut settings = WgpuSettings::default();
+    if std::env::var_os("WGPU_POWER_PREF").is_none() {
+        settings.power_preference = gpu::power_preference(card);
+    }
+    RenderPlugin { render_creation: RenderCreation::Automatic(Box::new(settings)), ..default() }
 }
 
 fn window(config: &WindowConfig) -> Window {

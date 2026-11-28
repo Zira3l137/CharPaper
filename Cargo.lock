@@ -1909,6 +1909,7 @@ dependencies = [
  "crossbeam-channel",
  "embed-resource",
  "mimalloc",
+ "wgpu",
 ]
 
 [[package]]

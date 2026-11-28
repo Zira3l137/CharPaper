@@ -5,6 +5,7 @@ mod benchmark;
 mod cli;
 mod commands;
 mod config;
+mod gpu;
 mod logging;
 mod login;
 mod open;

@@ -52,6 +52,8 @@ pub use stage::StageSeed;
 pub use stage::StageSeeds;
 pub use stage::ViewSettings;
 pub use system::DisplayMode;
+pub use system::GraphicsCard;
+pub use system::GraphicsCards;
 pub use system::OpenRequest;
 pub use system::PausedByUser;
 pub use system::StartAtLogin;

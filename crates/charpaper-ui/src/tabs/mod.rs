@@ -22,6 +22,7 @@ use charpaper_scene::Stage;
 use charpaper_scene::StageKey;
 use charpaper_settings::GazeSettings;
 use charpaper_settings::Graphics;
+use charpaper_settings::GraphicsCards;
 use charpaper_settings::Monitors;
 use charpaper_settings::MusicSettings;
 use charpaper_settings::PhysicsSettings;
@@ -78,6 +79,7 @@ pub(crate) fn sources_changed(
     settings: (Res<UiState>, Res<RenderSettings>, Res<ScreenSettings>, Res<Volumes>),
     world: (Res<Monitors>, Res<AvailableSuites>, Res<Held>, Res<Locale>),
     app: (Res<SystemSettings>, Res<StartAtLogin>, Res<UpdateStatus>, Res<PickedMonitor>),
+    cards: Res<GraphicsCards>,
     new_rows: Query<(), Added<Row>>,
 ) -> bool {
     let (ui, render, screen, volumes) = settings;
@@ -97,5 +99,6 @@ pub(crate) fn sources_changed(
         || start_at_login.is_changed()
         || update.is_changed()
         || picked_monitor.is_changed()
+        || cards.is_changed()
         || !new_rows.is_empty()
 }

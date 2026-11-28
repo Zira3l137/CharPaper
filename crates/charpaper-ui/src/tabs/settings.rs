@@ -12,6 +12,8 @@ use charpaper_scene::focused_changed;
 use charpaper_settings::Changelog;
 use charpaper_settings::ChosenMonitor;
 use charpaper_settings::DisplayMode;
+use charpaper_settings::GraphicsCard;
+use charpaper_settings::GraphicsCards;
 use charpaper_settings::Hsv;
 use charpaper_settings::Monitors;
 use charpaper_settings::Palette;
@@ -170,6 +172,27 @@ fn app_section() -> impl Bundle {
                 change: |w, step| {
                     if !step.continuous {
                         pick(&DisplayMode::ALL, &mut w.resource_mut::<SystemSettings>().mode, step);
+                    }
+                },
+            }
+            .segments(),
+            Setting {
+                label: |l| fl!(l, "label-graphics-card"),
+                help: |l| fl!(l, "help-graphics-card"),
+                show: |w, l| {
+                    let card = w.resource::<SystemSettings>().graphics_card;
+                    let several = w.resource::<GraphicsCards>().0 > 1;
+                    let shown = choice(&GraphicsCard::ALL, &card, |card| match card {
+                        GraphicsCard::Fastest => fl!(l, "graphics-card-fastest"),
+                        GraphicsCard::PowerSaving => fl!(l, "graphics-card-power-saving"),
+                    });
+                    Some(shown.when(several))
+                },
+                // Restarts too, as the mode does.
+                change: |w, step| {
+                    if !step.continuous {
+                        let mut settings = w.resource_mut::<SystemSettings>();
+                        pick(&GraphicsCard::ALL, &mut settings.graphics_card, step);
                     }
                 },
             }

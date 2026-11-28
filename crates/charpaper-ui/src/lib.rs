@@ -12,6 +12,7 @@ mod tray;
 mod widgets;
 
 use bevy::prelude::*;
+use charpaper_settings::GraphicsCards;
 use charpaper_settings::StartAtLogin;
 use charpaper_settings::SystemSettings;
 use charpaper_settings::UiState;
@@ -38,6 +39,7 @@ impl Plugin for SettingsPanelPlugin {
         app.init_resource::<UiState>()
             .init_resource::<SystemSettings>()
             .init_resource::<StartAtLogin>()
+            .init_resource::<GraphicsCards>()
             .init_resource::<UpdateStatus>()
             .add_message::<UpdateAction>()
             .insert_resource(locale::Locale::load(&self.config))
