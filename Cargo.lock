@@ -2059,6 +2059,7 @@ dependencies = [
  "charpaper-scene",
  "charpaper-settings",
  "charpaper-suite",
+ "charpaper-tray",
  "i18n-embed",
  "i18n-embed-fl",
 ]
