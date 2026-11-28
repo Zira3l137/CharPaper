@@ -72,6 +72,7 @@ pub use stage::stage_memory_changed;
 pub use state::CharacterState;
 pub use suite::ActiveSuite;
 pub use suite::AvailableSuites;
+pub use suite::SuiteProblems;
 pub use thumbnails::Thumbnails;
 
 // Every frame, in this order: swap a stage's suite if another one was picked, fill in a suite

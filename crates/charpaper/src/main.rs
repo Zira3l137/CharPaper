@@ -7,6 +7,7 @@ mod commands;
 mod config;
 mod logging;
 mod login;
+mod open;
 mod pacing;
 mod restart;
 mod save;

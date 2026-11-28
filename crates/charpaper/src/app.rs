@@ -22,6 +22,7 @@ use crate::config::AppConfig;
 use crate::config::WindowConfig;
 use crate::logging;
 use crate::login::LoginPlugin;
+use crate::open::OpenPlugin;
 use crate::pacing::PacingPlugin;
 use crate::restart;
 use crate::restart::Restart;
@@ -103,6 +104,7 @@ pub fn run(mut config: AppConfig) -> Result<()> {
             SettingsPanelPlugin { config: config.ui.clone() },
             PacingPlugin,
             LoginPlugin { exe: exe.clone() },
+            OpenPlugin { characters_dir: config.scene.characters_dir.clone() },
         ));
     if let Some(err) = log_problem {
         warn!("cannot write {}: {err}", exe_dir.join(logging::LOG_FILE).display());

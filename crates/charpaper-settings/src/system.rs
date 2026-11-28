@@ -40,3 +40,13 @@ impl Default for SystemSettings {
 // where the app can't arrange it.
 #[derive(Resource, Default, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StartAtLogin(pub Option<bool>);
+
+// Something the app opens for the viewer, outside itself: a folder in File Explorer, a page in
+// the browser.
+#[derive(Message, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OpenRequest {
+    // Where characters go: `characters` next to the executable.
+    CharactersFolder,
+    // The guide on where to get a character, or how to make one.
+    CharacterGuide,
+}

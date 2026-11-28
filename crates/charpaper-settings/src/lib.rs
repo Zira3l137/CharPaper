@@ -52,6 +52,7 @@ pub use stage::StageSeed;
 pub use stage::StageSeeds;
 pub use stage::ViewSettings;
 pub use system::DisplayMode;
+pub use system::OpenRequest;
 pub use system::StartAtLogin;
 pub use system::SystemSettings;
 pub use ui::Hsv;

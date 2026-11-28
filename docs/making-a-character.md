@@ -258,7 +258,8 @@ switch to another character and back in the app, or restart it.
 - `charpaper.exe --windowed --suite Aki` opens straight into the folder `characters\Aki`.
 - Read `charpaper.log` after a change. It lists the skins, clips, expressions and
   drivers it found, and warns about what it couldn't use. If the character doesn't load
-  at all, the log says which line of suite.toml is wrong.
+  at all, the log says which line of suite.toml is wrong. The same goes in a box at the
+  top of the Character tab, with any file of the character that couldn't be read.
 - **The app remembers what you picked last.** For every character it keeps the skin,
   animation, camera, environment, hidden parts, orbit position and picture edits you last
   had, and they win over your *Starts with* defaults. So a changed default may seem to do

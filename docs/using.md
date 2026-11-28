@@ -218,7 +218,9 @@ Some things to know:
   ordinary window and stays that way until you set **Settings → App → Show as** back to
   Wallpaper.
 - **The screen is empty or dark blue.** There is no character in `characters`, or the one
-  chosen failed to load. `charpaper.log` says which and why.
+  chosen failed to load. The Character tab says which. With no character, it has a button
+  that opens the folder, and a character put in shows up a few seconds later. With one
+  that failed, a box at the top says what went wrong; `charpaper.log` has the rest.
 - **The character is black.** Its environment has no lights. Pick another environment, or
   tell its author.
 - **The taskbar and icons vanished for a moment.** Windows Explorer restarted, after an

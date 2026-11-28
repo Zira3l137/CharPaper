@@ -191,7 +191,7 @@ fn act(
                 *changelog = Changelog::default();
                 offered.0 = None;
             }
-            UpdateAction::OpenPage => platform::open_in_browser(&release.page),
+            UpdateAction::OpenPage => platform::open(&release.page),
         }
     }
 }

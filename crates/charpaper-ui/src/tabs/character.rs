@@ -6,9 +6,11 @@ use charpaper_scene::CharacterClips;
 use charpaper_scene::CharacterState;
 use charpaper_scene::Expressions;
 use charpaper_scene::Focused;
+use charpaper_scene::SuiteProblems;
 use charpaper_scene::Thumbnails;
 use charpaper_scene::focused_changed;
 use charpaper_settings::GazeSettings;
+use charpaper_settings::OpenRequest;
 use charpaper_settings::PhysicsSettings;
 use charpaper_settings::ViewSettings;
 use i18n_embed::fluent::FluentLanguageLoader;
@@ -21,6 +23,7 @@ use super::outfit::show_picture;
 use crate::held;
 use crate::held::Loads;
 use crate::icons::Icon;
+use crate::icons::icon;
 use crate::panel::Hint;
 use crate::panel::new_panel;
 use crate::row::percent;
@@ -29,6 +32,7 @@ use crate::section::Content;
 use crate::section::Section;
 use crate::section::section;
 use crate::theme::*;
+use crate::widgets::*;
 
 const GAZE_STRENGTH: Scale =
     Scale { step: 0.25, min: GazeSettings::WEAKEST, max: GazeSettings::STRONGEST, per_unit: 100.0 };
@@ -38,7 +42,60 @@ const PARALLAX_STRENGTH: Scale =
 // What the focused stage shows, and from where: the suite and what the character wears and
 // does, the camera and the environment. Clicks write to its CharacterState.
 pub(crate) fn page() -> impl Bundle {
-    children![suite(), outfit::section(), pose(), place(), gaze(), physics()]
+    children![problems(), suite(), outfit::section(), pose(), place(), gaze(), physics()]
+}
+
+// Over the tab while the shown character's suite, or a file of it, failed to load: what went
+// wrong, in the words the log has, so whoever made it can fix it without digging.
+fn problems() -> impl Bundle {
+    (
+        Node {
+            display: Display::None,
+            flex_shrink: 0.0,
+            flex_direction: FlexDirection::Column,
+            row_gap: Val::Px(6.0),
+            padding: UiRect::axes(Val::Px(14.0), Val::Px(12.0)),
+            border_radius: BorderRadius::all(CARD_RADIUS),
+            ..default()
+        },
+        Fill(SELECTED_BG),
+        Pickable::IGNORE,
+        ProblemBanner,
+        children![
+            (
+                Node { align_items: AlignItems::Center, column_gap: Val::Px(8.0), ..default() },
+                Pickable::IGNORE,
+                children![
+                    icon(Icon::Warning, FontSize::Px(16.0), DANGER_TEXT),
+                    translated(|l| fl!(l, "suite-problem"), TITLE_SIZE, TEXT),
+                ],
+            ),
+            (label("", SMALL_SIZE, TEXT), ProblemText),
+            translated(|l| fl!(l, "suite-problem-log"), SMALL_SIZE, TEXT_DIM),
+        ],
+    )
+}
+
+#[derive(Component)]
+struct ProblemBanner;
+
+#[derive(Component)]
+struct ProblemText;
+
+fn show_problems(
+    problems: Focused<SuiteProblems>,
+    mut banners: Query<&mut Node, With<ProblemBanner>>,
+    mut texts: Query<&mut Text, With<ProblemText>>,
+) {
+    let Some(problems) = problems.get() else {
+        return;
+    };
+    for mut node in &mut banners {
+        node.display = display(!problems.0.is_empty());
+    }
+    for mut text in &mut texts {
+        text.0 = problems.0.join("\n");
+    }
 }
 
 // A tile per character, with a close-up of it, which the scene takes in the background. Made
@@ -47,25 +104,83 @@ fn suite() -> impl Bundle {
     section(
         |l| fl!(l, "section-suite"),
         Section::Suite,
-        children![(
-            Node {
-                display: Display::None,
-                grid_template_columns: vec![RepeatedGridTrack::flex(3, 1.0)],
-                row_gap: Val::Px(8.0),
-                column_gap: Val::Px(8.0),
-                padding: UiRect::vertical(Val::Px(10.0)),
-                ..default()
-            },
-            Pickable::IGNORE,
-            CharacterGrid,
-        )],
+        children![
+            (
+                Node {
+                    display: Display::None,
+                    grid_template_columns: vec![RepeatedGridTrack::flex(3, 1.0)],
+                    row_gap: Val::Px(8.0),
+                    column_gap: Val::Px(8.0),
+                    padding: UiRect::vertical(Val::Px(10.0)),
+                    ..default()
+                },
+                Pickable::IGNORE,
+                CharacterGrid,
+            ),
+            no_characters(),
+        ],
     )
 }
+
+// In place of the tiles while the characters folder holds none, as on a first start. The
+// scene looks in the folder again every few seconds meanwhile, so one put in shows at once.
+fn no_characters() -> impl Bundle {
+    (
+        Node {
+            display: Display::None,
+            flex_direction: FlexDirection::Column,
+            row_gap: Val::Px(8.0),
+            padding: UiRect::vertical(Val::Px(10.0)),
+            ..default()
+        },
+        Pickable::IGNORE,
+        NoCharacters,
+        children![
+            translated(|l| fl!(l, "suite-none"), TITLE_SIZE, TEXT),
+            translated(|l| fl!(l, "suite-none-how"), SMALL_SIZE, TEXT_LABEL),
+            (
+                Node {
+                    flex_wrap: FlexWrap::Wrap,
+                    column_gap: Val::Px(8.0),
+                    row_gap: Val::Px(8.0),
+                    padding: UiRect::top(Val::Px(4.0)),
+                    ..default()
+                },
+                Pickable::IGNORE,
+                children![
+                    translated_button(|l| fl!(l, "suite-open-folder")).build((
+                        OpenCharacters,
+                        Hint(|l| fl!(l, "help-open-folder")),
+                        Hovered::default(),
+                    )),
+                    translated_button(|l| fl!(l, "suite-get-character")).build((
+                        OpenGuide,
+                        Hint(|l| fl!(l, "help-get-character")),
+                        Hovered::default(),
+                    )),
+                ],
+            ),
+        ],
+    )
+}
+
+#[derive(Component)]
+struct NoCharacters;
+
+#[derive(Component)]
+struct OpenCharacters;
+
+#[derive(Component)]
+struct OpenGuide;
 
 pub(crate) struct CharacterPlugin;
 
 impl Plugin for CharacterPlugin {
     fn build(&self, app: &mut App) {
+        app.add_message::<OpenRequest>().add_observer(on_open).add_systems(
+            Update,
+            show_problems.run_if(focused_changed::<SuiteProblems>.or_eager(new_panel)),
+        );
         app.add_observer(on_click).add_systems(
             Update,
             (
@@ -95,8 +210,12 @@ struct CloseUpPicture(String);
 fn fill_characters(
     mut commands: Commands,
     available: Res<AvailableSuites>,
-    grids: Query<(Entity, &mut Node), With<CharacterGrid>>,
+    grids: Query<(Entity, &mut Node), (With<CharacterGrid>, Without<NoCharacters>)>,
+    notices: Query<&mut Node, With<NoCharacters>>,
 ) {
+    for mut node in notices {
+        node.display = display(available.0.is_empty());
+    }
     for (grid, mut node) in grids {
         node.display = if available.0.is_empty() { Display::None } else { Display::Grid };
         commands.entity(grid).despawn_children().with_children(|grid| {
@@ -153,6 +272,19 @@ fn on_click(event: On<Pointer<Click>>, mut commands: Commands, tiles: Query<&Cha
             held::step(world, Loads::Suite, &options, &step);
         }
     });
+}
+
+fn on_open(
+    event: On<Pointer<Click>>,
+    folders: Query<(), With<OpenCharacters>>,
+    guides: Query<(), With<OpenGuide>>,
+    mut open: MessageWriter<OpenRequest>,
+) {
+    if folders.contains(event.entity) {
+        open.write(OpenRequest::CharactersFolder);
+    } else if guides.contains(event.entity) {
+        open.write(OpenRequest::CharacterGuide);
+    }
 }
 
 fn pose() -> impl Bundle {

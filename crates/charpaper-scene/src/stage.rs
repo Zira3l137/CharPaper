@@ -45,6 +45,7 @@ use crate::suite::ActiveSuite;
 use crate::suite::AvailableSuites;
 use crate::suite::LoadedSuite;
 use crate::suite::Remembered;
+use crate::suite::SuiteProblems;
 use crate::suite::starting_suite;
 
 // One scene running on its own: a suite with its character, environment and view, and what
@@ -61,6 +62,7 @@ use crate::suite::starting_suite;
     PhysicsSettings,
     Remembered,
     LoadedSuite,
+    SuiteProblems,
     LookEdited,
     EditedLooks,
     ShownSkin,

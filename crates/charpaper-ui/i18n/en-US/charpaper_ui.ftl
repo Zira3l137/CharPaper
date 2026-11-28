@@ -28,6 +28,12 @@ tab-settings = Settings
 ## Character tab
 
 section-suite = CHARACTER
+suite-none = No characters yet
+suite-none-how = Put a character's folder into the characters folder next to CharPaper. It shows up here a few seconds later.
+suite-open-folder = Open characters folder
+suite-get-character = Get a character
+suite-problem = Something went wrong with this character
+suite-problem-log = charpaper.log next to CharPaper has the details.
 section-outfit = OUTFIT
 section-parts = PARTS
 section-pose = POSE & FACE
@@ -317,6 +323,8 @@ help-quit = Closes CharPaper. It starts again with Windows, if Start with Window
 help-hide = Tucks the panel away. The button left on the edge of the screen brings it back.
 help-panel = Point at a setting to see what it does. The wheel over a value, or dragging along its track, changes it.
 help-suite = Which character to show: one for each folder in the characters folder next to CharPaper.
+help-open-folder = Opens the characters folder next to CharPaper in File Explorer.
+help-get-character = Opens the guide on where to get a character, and how to make your own in Blender.
 help-animation = What the character is doing.
 help-expression = The look on the character's face.
 help-follow-cursor = The character's head and eyes follow the mouse pointer.

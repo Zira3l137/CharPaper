@@ -14,6 +14,12 @@ tab-settings = Настройки
 ## Вкладка «Персонаж»
 
 section-suite = ПЕРСОНАЖ
+suite-none = Персонажей пока нет
+suite-none-how = Положите папку персонажа в папку characters рядом с CharPaper. Через несколько секунд он появится здесь.
+suite-open-folder = Открыть папку characters
+suite-get-character = Где взять персонажа
+suite-problem = С этим персонажем что-то не так
+suite-problem-log = Подробности — в charpaper.log рядом с CharPaper.
 section-outfit = ОДЕЖДА
 section-parts = ЧАСТИ
 section-pose = ПОЗА И ЛИЦО
@@ -277,6 +283,8 @@ help-quit = Закрывает CharPaper. Он снова запустится �
 help-hide = Убирает панель. Кнопка, оставшаяся у края экрана, возвращает её.
 help-panel = Наведите на настройку, чтобы узнать, что она делает. Колесо мыши над значением или перетаскивание вдоль его полосы меняет его.
 help-suite = Какого персонажа показывать: по одному на каждую папку в папке characters рядом с CharPaper.
+help-open-folder = Открывает папку characters рядом с CharPaper в Проводнике.
+help-get-character = Открывает руководство: где взять персонажа и как сделать своего в Blender.
 help-animation = Что делает персонаж.
 help-expression = Выражение лица персонажа.
 help-follow-cursor = Персонаж поворачивает голову и глаза вслед за указателем мыши.

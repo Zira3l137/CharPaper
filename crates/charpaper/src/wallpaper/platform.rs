@@ -56,12 +56,13 @@ pub fn set_starts_at_login(_exe: &Path, _on: bool) -> io::Result<()> {
     Err(io::ErrorKind::Unsupported.into())
 }
 
+// A web address in the browser, or a folder in the file manager.
 #[cfg(windows)]
-pub fn open_in_browser(url: &str) {
-    charpaper_windows::open_in_browser(url);
+pub fn open(target: &str) {
+    charpaper_windows::open(target);
 }
 
 #[cfg(not(windows))]
-pub fn open_in_browser(url: &str) {
-    bevy::log::warn!("cannot open {url}: no way to open a browser on {}", std::env::consts::OS);
+pub fn open(target: &str) {
+    bevy::log::warn!("cannot open {target}: no way to open it on {}", std::env::consts::OS);
 }
