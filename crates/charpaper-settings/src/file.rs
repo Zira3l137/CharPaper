@@ -5,6 +5,7 @@ use std::path::Path;
 use serde::Deserialize;
 use serde::Serialize;
 
+use crate::audio::Hearing;
 use crate::audio::Volumes;
 use crate::render::RenderSettings;
 use crate::screen::ScreenSettings;
@@ -23,6 +24,7 @@ pub struct SavedState {
     pub render: RenderSettings,
     pub screen: ScreenSettings,
     pub audio: Volumes,
+    pub hearing: Hearing,
     pub stages: StageSeeds,
 }
 

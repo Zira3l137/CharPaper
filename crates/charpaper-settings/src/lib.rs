@@ -12,6 +12,7 @@ mod system;
 mod ui;
 mod update;
 
+pub use audio::Hearing;
 pub use audio::Volumes;
 pub use file::Loaded;
 pub use file::STATE_FILE;

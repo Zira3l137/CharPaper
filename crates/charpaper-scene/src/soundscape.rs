@@ -8,6 +8,7 @@ use charpaper_audio::Layer;
 use charpaper_audio::Pause;
 use charpaper_audio::Sound;
 use charpaper_audio::SoundFailed;
+use charpaper_settings::Hearing;
 use charpaper_settings::MusicOrder;
 use charpaper_settings::MusicSettings;
 use charpaper_suite::track_title;
@@ -25,9 +26,10 @@ use crate::suite::ActiveSuite;
 // plays its tracks in order and starts over after the last one; ambience loops.
 const CROSSFADE: Duration = Duration::from_secs(2);
 
-// Only the stage under the cursor is heard. The cursor has to stay on its monitors this long
-// before the sound goes over to it, so sweeping across a monitor on the way to another changes
-// nothing; a stage left behind keeps playing, silently, and is where it would be on coming back.
+// Only one stage is heard: the one picked, or the one under the cursor. The cursor has to stay
+// on its monitors this long before the sound goes over to it, so sweeping across a monitor on
+// the way to another changes nothing. A stage left behind keeps playing, silently, and is where
+// it would be on coming back.
 const LINGER: Duration = Duration::from_millis(300);
 const HANDOVER: Duration = Duration::from_millis(1500);
 
@@ -35,7 +37,8 @@ pub(crate) struct SoundscapePlugin;
 
 impl Plugin for SoundscapePlugin {
     fn build(&self, app: &mut App) {
-        app.add_observer(skip_broken_track)
+        app.init_resource::<Hearing>()
+            .add_observer(skip_broken_track)
             .add_observer(play_track)
             .add_systems(
                 Update,
@@ -232,23 +235,28 @@ struct Listening {
 fn listen(
     time: Res<Time<Real>>,
     focused: Res<FocusedStage>,
+    hearing: Res<Hearing>,
     mut listening: Local<Listening>,
     mut stages: Query<(Entity, &StageKey, &mut Fader)>,
     screens: Query<(&ShowsStage, Has<Unseen>)>,
 ) {
     let now = time.elapsed();
+    let wanted = match hearing.follow_cursor {
+        true => focused.0,
+        false => picked(&hearing, &stages, &screens),
+    };
     let heard = listening.heard.filter(|&stage| stages.contains(stage));
-    let next = match (focused.0, heard) {
-        (Some(focused), Some(heard)) if focused != heard => {
+    let next = match (wanted, heard) {
+        (Some(wanted), Some(heard)) if wanted != heard => {
             let since = match listening.coming {
-                Some((coming, since)) if coming == focused => since,
+                Some((coming, since)) if coming == wanted => since,
                 _ => now,
             };
-            listening.coming = Some((focused, since));
-            if now.saturating_sub(since) < LINGER { Some(heard) } else { Some(focused) }
+            listening.coming = Some((wanted, since));
+            if now.saturating_sub(since) < LINGER { Some(heard) } else { Some(wanted) }
         }
         // The first stage is heard at once, and so is the next when the one heard goes away.
-        (focused, None) => focused,
+        (wanted, None) => wanted,
         (_, heard) => {
             listening.coming = None;
             heard
@@ -263,6 +271,20 @@ fn listen(
             *fader = Fader { level, over: HANDOVER };
         }
     }
+}
+
+fn picked(
+    hearing: &Hearing,
+    stages: &Query<(Entity, &StageKey, &mut Fader)>,
+    screens: &Query<(&ShowsStage, Has<Unseen>)>,
+) -> Option<Entity> {
+    let shown: Vec<_> = stages
+        .iter()
+        .filter(|(_, key, _)| screens.iter().any(|(shows, _)| shows.0 == key.0))
+        .map(|(stage, key, _)| (stage, key.0))
+        .collect();
+    let chosen = shown.iter().find(|&&(_, id)| id == hearing.stage);
+    chosen.or_else(|| shown.iter().min_by_key(|&&(_, id)| id)).map(|&(stage, _)| stage)
 }
 
 // Dropped for as long as the environment is shown, so a folder of broken files doesn't

@@ -161,6 +161,8 @@ label-master-volume = All sound
 label-music-volume = Music
 label-ambience-volume = Ambience
 label-character-volume = Character sounds
+label-sound-follows-cursor = Follows the pointer
+label-sound-from = Sound from
 section-music = MUSIC
 label-track = Track
 # Over the music's buttons.
@@ -408,6 +410,8 @@ help-master-volume = How loud all of CharPaper's sound is.
 help-music-volume = How loud the environment's music is.
 help-ambience-volume = How loud the environment's background sounds are, such as rain or wind.
 help-character-volume = How loud the sounds of the character's animations are, such as footsteps.
+help-sound-follows-cursor = On: you hear the stage the pointer is on, and the sound moves with it from monitor to monitor. Off: you hear the stage picked in Sound from.
+help-sound-from = The stage you hear. While no monitor shows it, the first stage one does show is heard.
 help-language = The panel's language. System follows the language Windows is set to.
 help-theme = The panel's colors. Light is easier to read over a bright scene.
 help-accent = The color of what is picked or open. Click to set its hue, saturation and brightness.

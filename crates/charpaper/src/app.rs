@@ -98,6 +98,7 @@ pub fn run(mut config: AppConfig) -> Result<()> {
         .insert_resource(state.render)
         .insert_resource(state.screen)
         .insert_resource(state.audio)
+        .insert_resource(state.hearing)
         .insert_resource(state.stages)
         .add_plugins((
             SoundPlugin,

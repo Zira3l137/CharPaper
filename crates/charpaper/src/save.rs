@@ -4,6 +4,7 @@ use std::time::Duration;
 use bevy::prelude::*;
 use charpaper_scene::StageMemories;
 use charpaper_scene::stage_memory_changed;
+use charpaper_settings::Hearing;
 use charpaper_settings::Loaded;
 use charpaper_settings::RenderSettings;
 use charpaper_settings::SavedState;
@@ -42,7 +43,8 @@ impl Plugin for StatePlugin {
                         .or_eager(resource_changed::<UiState>)
                         .or_eager(resource_changed::<RenderSettings>)
                         .or_eager(resource_changed::<ScreenSettings>)
-                        .or_eager(resource_changed::<Volumes>),
+                        .or_eager(resource_changed::<Volumes>)
+                        .or_eager(resource_changed::<Hearing>),
                 ),
                 save_settled,
             )
@@ -77,6 +79,7 @@ fn note_change(
     render: Res<RenderSettings>,
     screen: Res<ScreenSettings>,
     volumes: Res<Volumes>,
+    hearing: Res<Hearing>,
     stages: StageMemories,
 ) {
     let next = SavedState {
@@ -85,6 +88,7 @@ fn note_change(
         render: render.clone(),
         screen: screen.clone(),
         audio: volumes.clone(),
+        hearing: hearing.clone(),
         stages: stages.all(),
     };
     file.unsaved = (next != file.saved).then(|| (next, time.elapsed()));

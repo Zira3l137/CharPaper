@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use bevy::picking::hover::Hovered;
 use bevy::prelude::*;
 use bevy::text::Justify;
@@ -7,8 +9,11 @@ use charpaper_scene::FocusedStage;
 use charpaper_scene::PlayTrack;
 use charpaper_scene::Soundscape;
 use charpaper_scene::focused_changed;
+use charpaper_settings::Hearing;
+use charpaper_settings::Monitors;
 use charpaper_settings::MusicOrder;
 use charpaper_settings::MusicSettings;
+use charpaper_settings::StageId;
 use charpaper_settings::Volumes;
 use i18n_embed_fl::fl;
 
@@ -119,6 +124,37 @@ pub(crate) fn page() -> impl Bundle {
                     },
                 }
                 .stepper(),
+                Setting {
+                    label: |l| fl!(l, "label-sound-follows-cursor"),
+                    help: |l| fl!(l, "help-sound-follows-cursor"),
+                    show: |w, l| {
+                        let on = w.resource::<Hearing>().follow_cursor;
+                        Some(switch(l, on).when(shown_stages(w).len() > 1))
+                    },
+                    change: |w, step| flip(&mut w.resource_mut::<Hearing>().follow_cursor, step),
+                }
+                .switch(),
+                Setting {
+                    label: |l| fl!(l, "label-sound-from"),
+                    help: |l| fl!(l, "help-sound-from"),
+                    show: |w, l| {
+                        let hearing = w.resource::<Hearing>();
+                        let options = shown_stages(w);
+                        let current = heard_stage(hearing, &options);
+                        let label = |s: &StageId| fl!(l, "stage-name", letter = s.to_string());
+                        let shown = choice(&options, &current, label);
+                        Some(shown.when(options.len() > 1 && !hearing.follow_cursor))
+                    },
+                    change: |w, step| {
+                        let options = shown_stages(w);
+                        let mut hearing = w.resource_mut::<Hearing>();
+                        let current = heard_stage(&hearing, &options);
+                        if let Some(next) = stepped(&options, &current, step) {
+                            hearing.stage = next;
+                        }
+                    },
+                }
+                .picker(),
             ],
         ),
         section(
@@ -322,6 +358,21 @@ fn press(world: &mut World, button: MusicButton) {
         None => count - 1,
     };
     world.trigger(PlayTrack { entity: stage, index: index as usize });
+}
+
+// The stages some monitor shows, in order.
+fn shown_stages(world: &World) -> Vec<StageId> {
+    let monitors = world.resource::<Monitors>();
+    let shown: BTreeSet<StageId> = monitors.0.iter().filter_map(|m| m.stage).collect();
+    shown.into_iter().collect()
+}
+
+// As the scene picks it: the chosen stage, or while no monitor shows it, the first one shown.
+fn heard_stage(hearing: &Hearing, shown: &[StageId]) -> StageId {
+    match shown.contains(&hearing.stage) {
+        true => hearing.stage,
+        false => shown.first().copied().unwrap_or(hearing.stage),
+    }
 }
 
 fn volume(volume: f32) -> Shown {

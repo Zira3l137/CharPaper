@@ -45,7 +45,7 @@ point at its spot on the edge.
 |-----|--------------|
 | **Character** | Which character, a tile each with a close-up of it, its outfit and the outfit's parts (a tag each, to click on and off), **Pose & face** (animation and expression), **Place** (environment, camera, **Lock orbit**, and **Parallax**, the camera turning to show more of the pointer's side), the **Cursor** section (whether the character follows the cursor, how strongly, and whether it reacts to clicks) and the **Physics** section (whether hair and clothes swing, in high quality, in the wind, and when the pointer brushes them). |
 | **Look** | **Lighting** (sky strength and rotation, whether the sun follows the sky, the background and its blur, shadows), **Color** (view transform, exposure, white balance, saturation, contrast, LUT), then an effect to a section: bloom, depth of field, fog, ambient occlusion, ink strokes, and film (vignette, grain, aberration). |
-| **Sound** | **Mute**, volume for everything, and for music, ambience and the character's sounds each. What's playing, which of the environment's tracks it is, and buttons under it for the playing order (in order, shuffle or repeat one), the track before, play and pause, and the next track. Under them, **Track** lists every track to pick one from. |
+| **Sound** | **Mute**, volume for everything, and for music, ambience and the character's sounds each, and with more than one stage, which one you hear: **Follows the pointer**, or the stage in **Sound from**. What's playing, which of the environment's tracks it is, and buttons under it for the playing order (in order, shuffle or repeat one), the track before, play and pause, and the next track. Under them, **Track** lists every track to pick one from. |
 | **Performance** | The quality preset, frame rate limit and render scale, when to pause, and in **Advanced** what the presets set one by one, with the performance overlay. |
 | **Settings** | Wallpaper or window, the graphics card on a computer with two, start with Windows, updates, monitors, and the panel's language, colors, size, side and auto-hiding button. |
 
@@ -163,8 +163,12 @@ one, then pick what it shows in **Shows** under them: **Stage A**, **Stage B**, 
 - With more than one stage, **This monitor** under the panel's header says which stage
   the monitor it's on shows, and picks another. It never turns a monitor off; that's
   only in **Settings → Display**.
-- You hear the stage the pointer is on. Move to a monitor with another stage and the sound
-  follows after a moment.
+- You hear one stage: the one picked in **Sound → Sound from**, stage A at first. While no
+  monitor shows it, you hear the first stage one does show. Turn on **Sound → Follows the
+  pointer** to hear the stage the pointer is on instead: move to a monitor with another stage
+  and the sound follows after a moment.
+- With **Desktop covered** on, a stage whose monitors windows cover completely is silent,
+  as it stops drawing.
 
 ## When it pauses
 

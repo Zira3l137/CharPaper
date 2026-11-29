@@ -2,6 +2,8 @@ use bevy::prelude::*;
 use serde::Deserialize;
 use serde::Serialize;
 
+use crate::screen::StageId;
+
 // From 0 (silent) to 1 (as loud as the file).
 #[derive(Resource, Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -18,5 +20,21 @@ pub struct Volumes {
 impl Default for Volumes {
     fn default() -> Self {
         Self { master: 0.25, music: 1.0, ambience: 1.0, character: 1.0, muted: false }
+    }
+}
+
+// Which stage is heard.
+#[derive(Resource, Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Hearing {
+    // The stage under the cursor is heard, and the sound moves with it.
+    pub follow_cursor: bool,
+    // Otherwise this one. While no monitor shows it, the first stage one does show stands in.
+    pub stage: StageId,
+}
+
+impl Default for Hearing {
+    fn default() -> Self {
+        Self { follow_cursor: false, stage: StageId::FIRST }
     }
 }
