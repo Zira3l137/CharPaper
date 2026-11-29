@@ -94,17 +94,21 @@ fn object_seed(in: VertexOutput) -> u32 {
     return pcg(origin.x ^ pcg(origin.y ^ pcg(origin.z)));
 }
 
-// Interleaved gradient noise (Jimenez 2014): evenly spread thresholds from 0 to 1, offset per
-// object so two layers don't share one pattern, and per TAA jitter, so it changes every frame
-// under TAA and not at all without it, or in a shadow map.
+// Interleaved gradient noise (Jimenez 2014): thresholds from 0 to 1 spread evenly over every
+// 3×3 block, which is what TAA compares a pixel's history against, offset per object so two
+// layers don't share one pattern.
+//
+// Under TAA each pixel's threshold then steps by the golden ratio every frame, which visits
+// 0 to 1 as evenly as any sequence can, so the few frames TAA blends average out close to the
+// alpha. Without TAA, and in shadow maps, the pattern stands still. TAA is told apart by its
+// mip bias: only a view with TAA has one, and the view's frame count is in both passes, where
+// the globals' isn't.
 fn threshold(in: VertexOutput) -> f32 {
     let object = object_seed(in);
-    let jitter = bitcast<vec2<u32>>(view.clip_from_view[2].xy);
-    let frame = pcg(jitter.x ^ pcg(jitter.y)) % 64u;
-    let pixel = floor(in.position.xy)
-        + vec2(f32(object & 0xffu), f32((object >> 8u) & 0xffu))
-        + 5.588238 * f32(frame);
-    return fract(52.9829189 * fract(dot(pixel, vec2(0.06711056, 0.00583715))));
+    let pixel = floor(in.position.xy) + vec2(f32(object & 0xffu), f32((object >> 8u) & 0xffu));
+    let spread = fract(52.9829189 * fract(dot(pixel, vec2(0.06711056, 0.00583715))));
+    let frame = select(0u, view.frame_count % 1024u, view.mip_bias != 0.0);
+    return fract(spread + 0.6180339887 * f32(frame));
 }
 
 #ifdef DITHER_SAMPLES
