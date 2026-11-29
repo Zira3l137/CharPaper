@@ -36,7 +36,7 @@ which line.
 | `[character.expressions.<name>]` | An expression's `label`. `<name>` is a file name in `expressions/`. |
 | `[[character.faces_camera]]` | An object or bone of the character that turns towards the camera. The add-on fills it in. See below. |
 | `[environment]` | `default`: the environment shown first. |
-| `[environments.<name>]` | Per environment: `sky_strength`, `sky_rotation_deg`, `background` and `background_blur`, `shadows` on or off, `sun_follows_sky`, `exposure`, `[…fog.<object>]` fog boxes, `no_volume_scatter` and `no_shadows`, the lights and objects left out of fog and shadows, `wind`, and `[[…faces_camera]]`, as for the character. |
+| `[environments.<name>]` | Per environment: `sky_strength`, `sky_rotation_deg`, `background` and `background_blur`, `shadows` on or off, `sun_follows_sky`, `exposure`, `[…fog.<object>]` fog boxes, `no_volume_scatter` and `no_shadows`, the lights and objects left out of fog and shadows, `wind`, `[[…faces_camera]]`, as for the character, and `mirrors`, the names of the materials that are [mirrors](recipes/materials.md#mirrors). |
 | `[environments.<name>.actors.<object>]` | A prop's `default_clip`: the `timeline` or `hold` clip it plays by itself. Left out: its first `timeline` clip by name, else its first `hold` one. The add-on writes it from the ★. |
 | `[environments.<name>.actors.<object>.clips.<clip>]` | How a prop's clip plays: `mode` and `cues`, as for the character. The clips are the files in `environment/<name>/clips/<object>/`. |
 | `[hotspots.<name>]` | Something that reacts: to a click or the cursor resting on a place, or to the mouse keeping still or coming back. `trigger`, `after`, `areas`, `clips`, `while`, `then`, `during`, `layer`, `expression` and `cooldown`. See below. |
@@ -199,7 +199,7 @@ influence = 0.5
 - **What the add-on rewrites on every export:** the name, `[timeline]`, the *Starts with*
   defaults, the clips tables of every actor it exported, the expressions' labels, the
   hotspots and the physics (once you've made one in the add-on), each exported camera's
-  depth of field, each see-through material's `[materials]` entry, and each exported environment's fog and shadow lists, wind and `faces_camera`, the character's `faces_camera`, and with a World its `sky_strength` and
+  depth of field, each see-through material's `[materials]` entry, and each exported environment's fog and shadow lists, wind, `faces_camera` and `mirrors`, the character's `faces_camera`, and with a World its `sky_strength` and
   `sky_rotation_deg`. Before writing, it saves the old file as `suite.toml.bak`. **What it leaves alone:** `[post]`, each environment's `shadows`, `sun_follows_sky`,
   `exposure`, `background` and `background_blur`, the orbit camera, and anything
   about files you didn't export this time. An empty field in the add-on means "don't

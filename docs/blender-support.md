@@ -25,6 +25,7 @@ together (slots); in 4.2 and 4.3, a clip's shape keys go in a second action, its
 | Several slots in one action (Blender 4.4+) | More than one slot for the same armature, unless you pick which |
 | Point, spot and sun lights, with color, strength, Radius and keyed Strength and Color | Area lights; soft shadows from a light's Radius |
 | Per-light *Shadow* and per-object shadow visibility | Light probes and reflection planes |
+| Flat mirrors in environments, from the CharPaper Surface's *Mirror* | Curved mirrors, blurred reflections, a mirror in a mirror |
 | Principled Volume fog boxes, with Noise Texture density | Volume emission, blackbody, other textures on density |
 | Camera position, lens, animation, depth of field | Animated F-Stop or Focus Distance; aperture shape |
 | GIFs on materials | Videos and image sequences |

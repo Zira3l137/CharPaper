@@ -2,7 +2,7 @@
 
 # Materials and textures
 
-**On this page:** [The CharPaper Surface node](#the-charpaper-surface-node) · [What comes over](#what-comes-over) · [Transparency](#transparency) · [Dithered or Blended](#dithered-or-blended) · [Hair, lashes and lace](#hair-lashes-and-lace) · [Glass](#glass) · [One side or both](#one-side-or-both) · [Glow](#glow) · [Normal maps](#normal-maps) · [Textures](#textures) · [Vertex colors](#vertex-colors) · [Warnings about materials](#warnings-about-materials)
+**On this page:** [The CharPaper Surface node](#the-charpaper-surface-node) · [What comes over](#what-comes-over) · [Transparency](#transparency) · [Dithered or Blended](#dithered-or-blended) · [Hair, lashes and lace](#hair-lashes-and-lace) · [Glass](#glass) · [Mirrors](#mirrors) · [One side or both](#one-side-or-both) · [Glow](#glow) · [Normal maps](#normal-maps) · [Textures](#textures) · [Vertex colors](#vertex-colors) · [Warnings about materials](#warnings-about-materials)
 
 The same for the character and the environment: every material goes out as glTF, so the app
 sees only what glTF can carry. Build materials from a **CharPaper Surface** or a **Principled
@@ -23,6 +23,7 @@ plugged in there.
   See [Glass](#glass).
 - **Baked Occlusion:** an ambient occlusion map baked for the mesh, plugged in through a
   *Separate Color* node's Red.
+- **Mirror:** shows the scene reflected, tinted by *Base Color*. See [Mirrors](#mirrors).
 
 It's a node group inside: Blender draws it as it would those nodes, and the export lays them
 out in the material while it runs. Inputs a setting makes meaningless hide, unless something
@@ -138,6 +139,28 @@ Two kinds:
 The app draws only opaque things through bending glass: see-through ones behind it are left
 out of what it bends.
 
+## Mirrors
+
+An environment's mirror shows the room, the character and the sky reflected, live. Tick
+**Mirror** on a CharPaper Surface: the node then takes only *Base Color*, which tints what the
+mirror shows; a texture there adds smudges or a colored glass. In Blender it shows as a
+perfect metal, which EEVEE and Cycles draw as a mirror.
+
+- **A flat mesh**, such as a plane, lying along two of its object's axes: turn the object,
+  not the faces in Edit Mode. Check says when it isn't. Each mesh with the material is a
+  mirror of its own.
+- **Environments only.** On the character, a mirror shows as Blender's metal.
+- **One or two.** Each mirror in sight draws the scene once more, so it costs about as much
+  as another screen. The viewer can draw mirrors at half their pixels, or not at all.
+- **What shows with Mirrors off is up to you.** With the viewer's *Mirrors* off, a mirror
+  isn't drawn, and whatever is behind it shows: put a second plane there, with a material
+  of its own, a dull metal say, a few millimeters behind the mirror so the two don't
+  flicker against each other. The mirror never shows that plane, nor anything else behind
+  it. Without one, the wall behind shows through, or nothing.
+
+A mirror shows the sky and the lighting as the room has them, but not fog, and it doesn't
+reflect other mirrors. It's always sharp: *Roughness* doesn't blur it.
+
 ## One side or both
 
 Blender shows both sides of a face unless *Material → Settings → Backface Culling →
@@ -208,6 +231,9 @@ tints the mesh in the app. Delete color attributes you don't need, or set *Verte
   shows solid. **"…a Cutout with an Alpha typed in"**: a cutout needs a texture's Alpha.
 - **"…has Refraction on, but its Volume output isn't plugged in"**, **"…with a Transmission
   of 0"**, **"…with a Thickness of 0"**: see [Glass](#glass).
+- **"…mirror isn't flat"**, **"…is flat, but tilted inside its object"**: see
+  [Mirrors](#mirrors). **"…has 3 mirrors"**: a blue tip about the cost.
+  **"…a mirror, but only an environment's mirrors reflect"**: on a skin.
 - **"…placed by different Mapping nodes"**: give all the material's textures one Mapping
   node, or bake the placement into the images.
 - **"…glows through an Emission shader"** on a GIF's material: see [Glow](#glow).

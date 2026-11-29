@@ -214,12 +214,15 @@ every .blend on the computer.
   BSDF* in its first shader slot and the image's *Color* in its second. An Emission shader
   instead exports a black base color, so the GIF wouldn't show; Check warns.
 - **CharPaper Surface** (*Add → Shader*) is a shader node with only the inputs the app
-  draws, and Transparency, Unlit and Refraction as settings. It's a node group inside, laid
-  out in the material while an export runs, since Blender's exporter can't read through
-  add-on nodes. *Material Properties → CharPaper* converts a material, or the suite's, from a
-  Principled BSDF to it and back; back, the material needs no add-on. Check warns about one
-  left unplugged, a Cutout or See-through with nothing in Alpha, and Refraction without its
-  Volume output plugged in, Transmission or Thickness.
+  draws, and Transparency, Unlit, Refraction and Mirror as settings. It's a node group
+  inside, laid out in the material while an export runs, since Blender's exporter can't read
+  through add-on nodes. *Material Properties → CharPaper* converts a material, or the
+  suite's, from a Principled BSDF to it and back; back, the material needs no add-on. Check
+  warns about one left unplugged, a Cutout or See-through with nothing in Alpha, and
+  Refraction without its Volume output plugged in, Transmission or Thickness.
+- **Mirrors:** an environment's materials with *Mirror* ticked go into its `mirrors` list.
+  Check warns about a mirror whose faces aren't flat or are tilted inside their object, one
+  on a skin, and more than two in an environment.
 - **Materials:** the exporter decides each material's transparency from what feeds its
   Alpha (or a Transparent BSDF mix's *Fac*): rounded with a Round or Greater Than node, or as
   `1 − (alpha < cutoff)`, it's a cutout; anything else below 1 is see-through. A see-through

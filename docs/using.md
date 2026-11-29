@@ -83,8 +83,9 @@ spends less battery; CharPaper restarts to switch.
 
 If your computer struggles, pick **Fastest** or **Moderate**. To fine-tune instead, lower
 **Render scale**, set **Shadow quality** to Low, turn on **Fog jitter** and lower **Fog
-quality** (or turn **Fog** off), lower **Blur quality** or depth of field's **Max size**, turn
-physics **High quality** off, and lower the **FPS limit**. The **Performance overlay**
+quality** (or turn **Fog** off), set **Mirrors** to Half or Off, lower **Blur quality** or
+depth of field's **Max size**, turn physics **High quality** off, and lower the **FPS
+limit**. The **Performance overlay**
 shows what each frame costs. Drag it wherever it's out of the way, a taskbar at the top
 say; right-click it to put it back at the top.
 
