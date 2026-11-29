@@ -20,7 +20,6 @@ use bevy::render::render_resource::TextureFormat;
 use bevy::render::renderer::RenderAdapter;
 use bevy::render::renderer::RenderDevice;
 use bevy::render::settings::WgpuFeatures;
-use bevy::render::view::ViewTarget;
 use bevy::shader::ShaderRef;
 use bevy::window::WindowRef;
 use charpaper_settings::AntiAliasing;
@@ -93,7 +92,8 @@ fn check_msaa_support(
     };
     let specific =
         device.features().contains(WgpuFeatures::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES);
-    let formats = [ViewTarget::TEXTURE_FORMAT_HDR, CORE_3D_DEPTH_FORMAT, NORMAL_PREPASS_FORMAT];
+    // The picture's is what Bevy gives an Hdr camera, as the scene's are.
+    let formats = [TextureFormat::Rgba16Float, CORE_3D_DEPTH_FORMAT, NORMAL_PREPASS_FORMAT];
     let eight = specific
         && formats.into_iter().all(|format| {
             adapter.get_texture_format_features(format).flags.sample_count_supported(8)
