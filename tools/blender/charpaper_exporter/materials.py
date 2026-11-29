@@ -2,6 +2,7 @@ import os
 from array import array
 
 from . import animated
+from . import surface
 
 # Inputs that don't come over at all.
 DROPPED = ("Sheen Weight", "Subsurface Weight")
@@ -61,6 +62,9 @@ def alpha_mode(material):
 
     It writes MASK only for alpha rounded to 0 or 1: a Round or Greater Than node, or
     1 - (alpha < cutoff). Anything else less than 1 becomes BLEND."""
+    node = _surface(material)
+    if surface.is_surface(node):
+        return _surface_alpha_mode(node)
     socket = _alpha(material)
     if socket is None:
         return "OPAQUE"
@@ -77,6 +81,15 @@ def alpha_mode(material):
     ):
         return "MASK"
     return "BLEND"
+
+
+def _surface_alpha_mode(node):
+    alpha = node.inputs["Alpha"]
+    if node.transparency == "CUTOUT" and alpha.is_linked:
+        return "MASK"
+    if node.transparency == "SEE_THROUGH" and (alpha.is_linked or alpha.default_value < 1.0):
+        return "BLEND"
+    return "OPAQUE"
 
 
 def is_blended(material):
@@ -161,7 +174,12 @@ def check(where, objects, add, Finding, character):
             dropped = [s.split()[0] for s in DROPPED if bsdf.inputs[s].is_linked or bsdf.inputs[s].default_value > 0.0]
             if dropped:
                 verb = "doesn't" if len(dropped) == 1 else "don't"
-                add(Finding(f"{name}: {' and '.join(dropped)} {verb} come over to the app", obj, severity="INFO"))
+                add(Finding(
+                    f"{name}: {' and '.join(dropped)} {verb} come over to the app",
+                    obj,
+                    severity="INFO",
+                ))
+        _check_surface(name, material, obj, add, Finding)
 
         placed = {_mapping(n) for n in nodes if any(o.is_linked for o in n.outputs)}
         if len(placed) > 1:
@@ -170,6 +188,54 @@ def check(where, objects, add, Finding, character):
                 "them all as the base color's is; give them one Mapping node",
                 obj,
             ))
+
+
+def _check_surface(name, material, obj, add, Finding):
+    nodes = surface.nodes_in(material)
+    if not nodes:
+        return
+    node = _surface(material)
+    if not surface.is_surface(node):
+        add(Finding(
+            f"{name} has a CharPaper Surface that isn't plugged into the Material Output's "
+            "Surface, so it isn't what's exported",
+            obj,
+        ))
+        return
+    alpha = node.inputs["Alpha"]
+    if node.transparency != "SOLID" and not alpha.is_linked and alpha.default_value >= 1.0:
+        kind = "Cutout" if node.transparency == "CUTOUT" else "See-through"
+        add(Finding(
+            f"{name} is set to {kind}, but nothing is plugged into its Alpha, so it is solid",
+            obj,
+            severity="INFO",
+        ))
+    elif node.transparency == "CUTOUT" and not alpha.is_linked:
+        add(Finding(
+            f"{name} is a Cutout with an Alpha typed in, not plugged in, so it is all shown or "
+            "all hidden; plug a texture's Alpha into it",
+            obj,
+        ))
+    if node.unlit or not node.refraction:
+        return
+    output = material.node_tree.get_output_node("ALL")
+    volume = _source(output.inputs["Volume"]) if output is not None else None
+    if volume != node:
+        add(Finding(
+            f"{name} has Refraction on, but its Volume output isn't plugged into the Material "
+            "Output's Volume, so it doesn't refract",
+            obj,
+        ))
+    transmission = node.inputs["Transmission"]
+    if not transmission.is_linked and transmission.default_value <= 0.0:
+        add(Finding(f"{name} has Refraction on with a Transmission of 0, so nothing is seen through it to bend", obj))
+    thickness = node.inputs["Thickness"]
+    if not thickness.is_linked and thickness.default_value <= 0.0:
+        add(Finding(
+            f"{name} has Refraction on with a Thickness of 0, so it's drawn as a thin sheet "
+            "that doesn't bend what's behind it",
+            obj,
+        ))
 
 
 def check_gif_surface(material, add, Finding):
