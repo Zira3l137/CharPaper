@@ -339,6 +339,27 @@ fn a_camera_file_cannot_take_the_orbit_cameras_name() {
 }
 
 #[test]
+fn without_the_orbit_camera_a_camera_of_its_own_starts() {
+    let fixture = Fixture::new("cameras", "schema = 2\n[camera]\norbit = false");
+    let suite = fixture.load().unwrap();
+    assert!(!suite.orbit());
+    assert_eq!(suite.default_camera.as_deref(), Some("closeup"));
+
+    fixture.write("suite.toml", "schema = 2\n[camera]\norbit = false\ndefault = \"orbit\"");
+    assert_eq!(fixture.load().unwrap().default_camera.as_deref(), Some("closeup"));
+
+    fixture.write("suite.toml", "schema = 2\n[camera]\norbit = false\ndefault = \"wide\"");
+    assert_eq!(fixture.load().unwrap().default_camera.as_deref(), Some("wide"));
+}
+
+#[test]
+fn without_the_orbit_camera_or_one_of_its_own_a_suite_is_refused() {
+    let fixture = Fixture::new("no-cameras", "schema = 2\n[camera]\norbit = false");
+    fs::remove_dir_all(fixture.0.join("cameras")).unwrap();
+    assert!(matches!(fixture.load(), Err(SuiteError::NoCamera)));
+}
+
+#[test]
 fn lens_settings_reach_their_camera_unless_they_cannot_work() {
     let manifest = r#"schema = 2
 [camera]

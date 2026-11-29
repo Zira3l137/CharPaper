@@ -43,7 +43,7 @@ which line.
 | `[physics.chains.<name>]` | Bones that swing by themselves: `bones`, `length`, `radius`, `stiffness`, `drag`, `gravity` and `cursor`. See below. |
 | `[physics.colliders.<name>]` | A capsule around a bone that chains keep out of: `bone`, `length` and `radius`. |
 | `[post]` | The picture: `tonemapping`, `exposure`, `bloom`, `bloom_threshold`, `chromatic_aberration`, and under it `[post.vignette]`, `[post.grain]`, `[post.grading]`, `[post.lut]`. |
-| `[camera]` | `default` camera, and where the orbit camera starts: `focus`, `radius`, `yaw_deg`, `pitch_deg`, and `f_stop` for depth of field. |
+| `[camera]` | `default` camera; `orbit = false` to offer only the suite's own cameras, which it then needs one of; and where the orbit camera starts: `focus`, `radius`, `yaw_deg`, `pitch_deg`, and `f_stop` for depth of field. |
 | `[cameras.<name>]` | An exported camera's depth of field. The add-on fills it in. |
 | `[gaze]` | Which bones and shape keys follow the cursor, how far they turn, and how head, neck and eyes share a look. The add-on fills it in. |
 | `[materials.<name>]` | `render_method = "blended"` for a see-through material Blender draws Blended; without it, `dithered`. `<name>` is the material's name. The add-on writes one for each Blended material. See [Dithered or Blended](recipes/materials.md#dithered-or-blended). |

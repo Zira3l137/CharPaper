@@ -192,6 +192,13 @@
           "maxItems": 3,
           "minItems": 3
         },
+        "orbit": {
+          "description": "Whether the viewer can look through the orbit camera. Defaults to true.\nOff, only the suite's own cameras are offered, so it needs one, and the\nfirst starts unless `default` names another.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
         "pitch_deg": {
           "description": "Angle above the horizon, in degrees.",
           "type": [

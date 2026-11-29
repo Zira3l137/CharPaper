@@ -151,6 +151,9 @@ every .blend on the computer.
   Blender reads before its constraints and the app after them, so Check flags them on a
   constrained bone. Check names every driver the app can't run, and the app's log says
   whether its drivers match Blender in the rest pose.
+- **Orbit camera**, ticked in the Cameras panel, offers the app's own camera besides these.
+  Unticked, suite.toml gets `orbit = false` and the viewer sees only the suite's cameras, so
+  Check stops the export with an error while there are none.
 - **Depth of field** comes from the camera's own *Depth of Field* panel: F-Stop, and either
   Focus Distance or a Focus Object. A focus object goes into the camera's file with the
   empties it hangs from, and its animation joins the camera's clip. It may hang from the
@@ -330,7 +333,9 @@ Export updates `suite.toml` in place, and keeps the previous one as `suite.toml.
   exposure and background settings are kept, and so are strength and rotation without a
   World.
 - Actors that weren't exported this time, `[post]`, environments that weren't exported, and
-  the orbit camera settings are kept as they are.
+  the orbit camera settings are kept as they are, but for `orbit`, which follows the Cameras
+  panel's *Orbit camera*.
+- Check's errors (red) stop an export and a sync: what they'd write the app couldn't load.
 
 *Load suite.toml* fills the panel from an existing file. Opening a .blend saved with an
 older add-on moves its settings to the current ones by itself.

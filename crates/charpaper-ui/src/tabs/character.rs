@@ -542,10 +542,11 @@ fn animations(world: &World) -> Vec<Option<String>> {
         .unwrap_or_default()
 }
 
-// None is the orbit camera, which every suite has.
+// None is the orbit camera, which every suite has unless it turns it off.
 fn cameras(world: &World) -> Option<Vec<Option<String>>> {
     let suite = world.focused::<ActiveSuite>()?;
-    Some(std::iter::once(None).chain(suite.cameras.iter().map(|c| Some(c.name.clone()))).collect())
+    let orbit = suite.orbit().then_some(None);
+    Some(orbit.into_iter().chain(suite.cameras.iter().map(|c| Some(c.name.clone()))).collect())
 }
 
 fn environments(world: &World) -> Option<Vec<Option<String>>> {

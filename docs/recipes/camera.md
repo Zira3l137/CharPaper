@@ -31,8 +31,11 @@ scene's frame range moves in step with the character's idle, and starts over wit
   default. A very shallow focus in Blender reaches that limit sooner, and things far out
   of focus look less blurred than in your render.
 - Aperture blades, rotation and ratio have no match in the app.
-- The orbit camera is always there in addition to yours. Where it starts is set in
-  [suite.toml](../suite-toml.md).
+- The orbit camera is there in addition to yours. Where it starts is set in
+  [suite.toml](../suite-toml.md). To offer only your cameras, untick **Orbit camera** in
+  the add-on's Cameras panel; the suite then needs at least one, and the export stops with
+  an error without. The default camera is then the first of yours by name, unless you pick
+  one.
 
 ---
 

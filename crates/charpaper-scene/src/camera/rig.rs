@@ -63,7 +63,8 @@ pub(crate) fn choose_camera(
 ) {
     for (suite, remembered, mut state) in &mut stages {
         state.camera = match suite.remembered(remembered).camera.as_deref() {
-            Some(ORBIT_CAMERA) => None,
+            Some(ORBIT_CAMERA) if suite.orbit() => None,
+            Some(ORBIT_CAMERA) => suite.default_camera.clone(),
             remembered => prefer(
                 remembered.map(str::to_string),
                 |name| suite.cameras.iter().any(|c| c.name == name),

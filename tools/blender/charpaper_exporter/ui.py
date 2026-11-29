@@ -653,6 +653,12 @@ class CHARPAPER_PT_cameras(_Sidebar, Panel):
 
     def draw(self, context):
         suite = suite_of(context)
+        row = self.layout.row()
+        row.prop(suite, "orbit_camera")
+        if not suite.orbit_camera:
+            hint = row.row()
+            hint.active = False
+            hint.label(text="Only these are offered")
         entry = _list(self.layout, suite, "CAMERA", CHARPAPER_UL_cameras, "cameras", "camera_index")
         if entry is None:
             return

@@ -134,8 +134,16 @@ def update(data, suite, scene, extension, model_exported, lenses, environments, 
 
     if suite.default_environment:
         data["environment"] = {**data.get("environment", {}), "default": suite.default_environment}
+    camera = dict(data.get("camera", {}))
     if suite.default_camera:
-        data["camera"] = {**data.get("camera", {}), "default": suite.default_camera}
+        camera["default"] = suite.default_camera
+    camera.pop("orbit", None)
+    if not suite.orbit_camera:
+        camera["orbit"] = False
+    if camera:
+        data["camera"] = camera
+    else:
+        data.pop("camera", None)
 
     tables = dict(data.get("environments", {}))
     for name, exported_env in environments.items():
@@ -234,6 +242,7 @@ def load_into(suite, data):
     suite.default_clip = character.get("default_clip", suite.default_clip)
     suite.default_environment = data.get("environment", {}).get("default", suite.default_environment)
     suite.default_camera = data.get("camera", {}).get("default", suite.default_camera)
+    suite.orbit_camera = data.get("camera", {}).get("orbit", True)
 
     unmatched = []
     if suite.armature is not None:

@@ -812,7 +812,14 @@ class CHARPAPER_PG_suite(PropertyGroup):
         name="Environment", search=_search(lambda s: [e.name for e in s.environments])
     )
     default_camera: StringProperty(
-        name="Camera", search=_search(lambda s: [ORBIT] + [e.name for e in s.cameras])
+        name="Camera",
+        search=_search(lambda s: [ORBIT] * s.orbit_camera + [e.name for e in s.cameras]),
+    )
+    orbit_camera: BoolProperty(
+        name="Orbit camera",
+        description="Offers the viewer the app's own camera, which they turn and zoom around the "
+        "character. Off, only the cameras below are offered, so the suite needs one",
+        default=True,
     )
 
     expressions: CollectionProperty(type=CHARPAPER_PG_character_expression)

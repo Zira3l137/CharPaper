@@ -256,6 +256,21 @@ def _check_defaults(suite, add):
         if name and name not in names:
             add(Finding(f"the default {kind} {name!r} is not one of the suite's {kind}s"))
 
+    if suite.orbit_camera:
+        return
+    own = [e.name for e in suite.cameras if e.enabled and e.camera is not None]
+    if not own and not _on_disk(suite, CAMERAS_DIR):
+        add(Finding(
+            "the orbit camera is off and the suite has no camera of its own, so the app would "
+            "refuse it: add a camera under Cameras, or tick Orbit camera",
+            severity="ERROR",
+        ))
+    elif suite.default_camera == ORBIT:
+        first = repr(min(file_stem(n) for n in own)) if own else "the first of its cameras"
+        add(Finding(
+            f"the default camera is the orbit camera, which is off; the app starts with {first} instead",
+        ))
+
 
 def _check_skin(suite, entry, armature, add):
     if entry.collection is None:

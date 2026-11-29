@@ -228,6 +228,11 @@ impl Look {
 }
 
 impl Suite {
+    // Whether the viewer may look through the orbit camera. Off, default_camera is always set.
+    pub fn orbit(&self) -> bool {
+        self.camera.orbit.unwrap_or(true)
+    }
+
     pub fn look(&self) -> Look {
         Look {
             post: self.post.clone(),
@@ -312,8 +317,13 @@ impl Suite {
             (None, None) => return Err(SuiteError::NoModel),
         };
 
+        let orbit = manifest.camera.orbit.unwrap_or(true);
+        if !orbit && cameras.is_empty() {
+            return Err(SuiteError::NoCamera);
+        }
         let default_camera = match manifest.camera.default.as_deref() {
-            None | Some(ORBIT_CAMERA) => None,
+            None | Some(ORBIT_CAMERA) if orbit => None,
+            None | Some(ORBIT_CAMERA) => cameras.first().map(|c| c.name.clone()),
             Some(name) if !cameras.iter().any(|c| c.name == name) => {
                 return Err(SuiteError::UnknownDefault { kind: "camera", name: name.into() });
             }

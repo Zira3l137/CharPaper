@@ -61,6 +61,15 @@ def _store(suite, findings):
     suite.validated = True
 
 
+def _refused(op, findings):
+    """Whether Check found an error, which stops an export."""
+    errors = [f for f in findings if f.severity == "ERROR"]
+    if errors:
+        more = f" (and {len(errors) - 1} more, see Warnings)" if len(errors) > 1 else ""
+        op.report({"ERROR"}, f"Not exported: {errors[0].message}{more}")
+    return bool(errors)
+
+
 def _report_findings(op, findings):
     warnings = sum(1 for f in findings if f.severity == "WARNING")
     if warnings:
@@ -457,6 +466,8 @@ class CHARPAPER_OT_export(Operator):
 
         findings = validate.check(context, suite)
         _store(suite, findings)
+        if _refused(self, findings):
+            return {"CANCELLED"}
 
         started = time.perf_counter()
         timings = {}
@@ -692,6 +703,8 @@ class CHARPAPER_OT_sync(Operator):
         gaze.stop(context)
         findings = validate.check(context, suite)
         _store(suite, findings)
+        if _refused(self, findings):
+            return {"CANCELLED"}
         scene = context.scene
         existing = toml_io.load(path)
         notes = []

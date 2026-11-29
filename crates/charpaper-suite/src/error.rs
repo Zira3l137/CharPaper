@@ -59,6 +59,9 @@ pub enum SuiteError {
     #[error("{kind} {name:?} uses a reserved name; rename its file")]
     ReservedName { kind: &'static str, name: String },
 
+    #[error("the orbit camera is turned off, and the suite has no camera of its own")]
+    NoCamera,
+
     #[error("default {kind} {name:?} is not one of the suite's {kind}s")]
     UnknownDefault { kind: &'static str, name: String },
 

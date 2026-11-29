@@ -1069,6 +1069,10 @@ pub struct Camera {
     /// extension, or `orbit` for the built-in orbit camera. Defaults to
     /// `orbit`.
     pub default: Option<String>,
+    /// Whether the viewer can look through the orbit camera. Defaults to true.
+    /// Off, only the suite's own cameras are offered, so it needs one, and the
+    /// first starts unless `default` names another.
+    pub orbit: Option<bool>,
     /// The point the orbit camera orbits around, as [x, y, z]. Y is up.
     pub focus: Option<[f32; 3]>,
     /// The orbit camera's distance from the focus point.
