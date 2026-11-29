@@ -46,9 +46,6 @@ const SHADER: &str = "embedded://charpaper_scene/mirror.wgsl";
 // The mirror's own plane and what's within half a millimeter in front of it are left out of
 // its reflection, so it never reflects itself.
 const NEAR_MARGIN: f32 = 0.0005;
-// The camera's frustum is built a frame before it draws with it (see aim_mirrors), so it
-// reaches this far past the mirror's edges to keep them covered while the view moves.
-const EDGE_MARGIN: f32 = 0.1;
 // A resized reflection starts out black, and its first frames on the mirror go into TAA's
 // history, which fades towards them. So the size changes seldom: in powers of two, from
 // SMALLEST, at once when it must grow, and only after SHRINK_AFTER seconds at half or less.
@@ -201,10 +198,12 @@ type Views<'w, 's> =
 
 // After the view has moved for the frame, and before frusta are built from cameras.
 //
-// Bevy turns a camera's projection into its matrix before transforms are final, so a frustum
-// set here is drawn with next frame. The material therefore looks points up with the matrix
-// the camera does draw with this frame: last frame's frustum, from where the camera is now.
-// That frustum is a frame behind the view, hence EDGE_MARGIN.
+// Bevy turns a camera's projection into its matrix before transforms are final, so the matrix
+// is written here too, to draw with this frame. Otherwise the camera would draw from where it
+// is now with last frame's near plane, which is off the mirror by however far the view moved
+// towards or away from it: a near plane short of the mirror lets in what's behind the mirror,
+// such as the plane standing in for it with Mirrors off, and the reflection goes dark while the
+// view moves.
 fn aim_mirrors(
     mut mirrors: Query<
         (&mut Mirror, &Aabb, &GlobalTransform, &InheritedVisibility),
@@ -259,12 +258,14 @@ fn aim_mirrors(
             Projection::Custom(custom) => custom.get::<Opening>().copied(),
             _ => None,
         };
-        // Written only when it changed: a write makes Bevy work the matrix out again.
+        // Written only when it changed: a write makes Bevy work the matrix out again, next frame,
+        // to the same one.
+        let clip_from_view = opening.get_clip_from_view();
         if current != Some(opening) {
             *projection = Projection::custom(opening);
+            camera.computed.clip_from_view = clip_from_view;
         }
-        // Bevy works its matrix out the frame after it spawns.
-        let clip_from_view = camera.clip_from_view();
+        // Bevy finds the camera's target the frame after it spawns.
         let ready = camera.physical_target_size().is_some();
         if camera.is_active != ready {
             camera.is_active = ready;
@@ -407,8 +408,6 @@ impl Plane {
             min = min.min(at);
             max = max.max(at);
         }
-        let reach = (max - min) * EDGE_MARGIN;
-        let (min, max) = (min - reach, max + reach);
         let rotation = Quat::from_mat3(&Mat3::from_cols(right, up, back));
         let opening = Opening { left: min.x, right: max.x, bottom: min.y, top: max.y, near };
         Some((Transform::from_translation(from).with_rotation(rotation), opening))
