@@ -477,6 +477,14 @@
             "$ref": "#/$defs/Light"
           }
         },
+        "mirrors": {
+          "description": "Materials whose meshes show the scene reflected, tinted by their base\ncolor, while the viewer has Mirrors on, and aren't drawn while it's\noff. By material name. A mirror's mesh must be flat, lying along two of\nits object's axes. The add-on writes them from the CharPaper Surface's\nMirror.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
         "no_shadows": {
           "description": "Lights and objects that cast no shadows, by object name, like a Blender\nlight whose Shadow is off or an object whose Visibility > Ray\nVisibility > Shadow is. Every other light does while `shadows` is on.\nA light without shadows costs far less: a point light draws the scene\nsix times a frame for its shadows. A sun without shadows doesn't light\nfog. An object left out of shadows is drawn into none of them, and an\nanimated one no longer makes lamps draw their shadows again.",
           "type": "array",

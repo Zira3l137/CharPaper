@@ -1,6 +1,8 @@
 import os
 from array import array
 
+import bpy
+
 from . import animated
 from . import surface
 
@@ -84,6 +86,8 @@ def alpha_mode(material):
 
 
 def _surface_alpha_mode(node):
+    if node.mirror:
+        return "OPAQUE"
     alpha = node.inputs["Alpha"]
     if node.transparency == "CUTOUT" and alpha.is_linked:
         return "MASK"
@@ -203,6 +207,8 @@ def _check_surface(name, material, obj, add, Finding):
             obj,
         ))
         return
+    if node.mirror:
+        return
     alpha = node.inputs["Alpha"]
     if node.transparency != "SOLID" and not alpha.is_linked and alpha.default_value >= 1.0:
         kind = "Cutout" if node.transparency == "CUTOUT" else "See-through"
@@ -237,6 +243,81 @@ def _check_surface(name, material, obj, add, Finding):
             "that doesn't bend what's behind it",
             obj,
         ))
+
+
+def is_mirror(material):
+    node = _surface(material)
+    return surface.is_surface(node) and node.mirror
+
+
+def mirrors(objects):
+    """The names of the materials among the objects' that are mirrors."""
+    return sorted(m.name for m in _users(objects) if m.node_tree is not None and is_mirror(m))
+
+
+# How far a mirror's points may stray from its plane, as a share of its size.
+FLAT = 1e-4
+# Each mirror draws the scene once more.
+MANY_MIRRORS = 2
+
+
+def check_mirrors(where, objects, add, Finding, character):
+    """A mirror needs a flat mesh lying along two of its object's axes: the app finds its
+    plane from the box around it."""
+    found = []
+    for obj in objects:
+        if obj.type != "MESH":
+            continue
+        for index, slot in enumerate(obj.material_slots):
+            material = slot.material
+            if material is not None and material.node_tree is not None and is_mirror(material):
+                found.append((obj, index, material))
+    if character:
+        for material in sorted({m for _, _, m in found}, key=lambda m: m.name):
+            add(Finding(
+                f"{where}: material {material.name!r} is a mirror, but only an environment's "
+                "mirrors reflect; on the character it shows as Blender's metal",
+                next(o for o, _, m in found if m == material),
+            ))
+        return
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    for obj, index, material in found:
+        problem = _unflat(obj, index, depsgraph)
+        if problem:
+            add(Finding(f"{where}: {obj.name}'s mirror {material.name!r} {problem}", obj))
+    if len(found) > MANY_MIRRORS:
+        add(Finding(
+            f"{where} has {len(found)} mirrors; each draws the scene once more while it is in "
+            f"sight, so more than {MANY_MIRRORS} can slow the app down",
+            found[0][0],
+            severity="INFO",
+        ))
+
+
+def _unflat(obj, index, depsgraph):
+    evaluated = obj.evaluated_get(depsgraph)
+    mesh = evaluated.to_mesh()
+    try:
+        faces = [p for p in mesh.polygons if p.material_index == index]
+        points = [mesh.vertices[v].co.copy() for v in {v for p in faces for v in p.vertices}]
+        normal = sum((p.normal * p.area for p in faces), start=mesh.vertices[0].co * 0.0) if faces else None
+    finally:
+        evaluated.to_mesh_clear()
+    if len(points) < 3:
+        return "has no faces"
+    spans = [max(p[axis] for p in points) - min(p[axis] for p in points) for axis in range(3)]
+    size = max(spans)
+    if min(spans) <= FLAT * size:
+        return None
+    middle = sum(points, start=points[0] * 0.0) / len(points)
+    if normal.length > 0.0:
+        normal.normalize()
+        if max(abs((p - middle).dot(normal)) for p in points) <= FLAT * size:
+            return (
+                "is flat, but tilted inside its object: the app needs it lying along two of the "
+                "object's axes. In Edit Mode, turn it to lie flat, and turn the object instead"
+            )
+    return "isn't flat, so it can't reflect as one mirror"
 
 
 def check_gif_surface(material, add, Finding):

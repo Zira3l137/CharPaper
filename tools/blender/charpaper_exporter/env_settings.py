@@ -1,7 +1,7 @@
 # What an environment's [environments.<name>] table takes from Blender that glTF can't
 # carry: fog boxes, read from their Principled Volume, the lights that skip the fog, the
-# lights and objects that cast no shadows, lights' Radius and keyed Strength and Color, and
-# the wind, from a Wind force field.
+# lights and objects that cast no shadows, lights' Radius and keyed Strength and Color, the
+# wind, from a Wind force field, and the materials that are mirrors.
 # Export owns these keys; the look's keys are left alone.
 #
 # A fog's Density may come from a Noise Texture, through nodes that turn its value into
@@ -16,8 +16,9 @@ import mathutils
 
 from . import anim
 from . import facing
+from . import materials
 
-KEYS = ("fog", "no_volume_scatter", "no_shadows", "lights", "wind", "faces_camera")
+KEYS = ("fog", "no_volume_scatter", "no_shadows", "lights", "wind", "faces_camera", "mirrors")
 
 NOISE_POINTS = 32
 MAX_NOISE_DETAIL = 3.0
@@ -383,6 +384,7 @@ def table(collection):
         "lights": {o.name: light for o in sorted(lights, key=lambda o: o.name) if (light := light_table(o))},
         "wind": wind_table(objects),
         "faces_camera": facing.tables(objects),
+        "mirrors": materials.mirrors(objects),
     }
 
 

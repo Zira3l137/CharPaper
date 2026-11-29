@@ -300,6 +300,7 @@ def _check_skin(suite, entry, armature, add):
             ))
     where = f"skin {entry.name!r}"
     materials.check(where, meshes, add, Finding, character=True)
+    materials.check_mirrors(where, meshes, add, Finding, character=True)
     materials.check_color_attributes(where, meshes, suite.gltf.vertex_color, add, Finding)
     if armature is not None:
         materials.check_influences(where, meshes, armature, add, Finding)
@@ -403,6 +404,7 @@ def _check_environment(scene, entry, armature, vertex_color, add):
     _check_animated(objects, add)
     where = f"environment {entry.name!r}"
     materials.check(where, objects, add, Finding, character=False)
+    materials.check_mirrors(where, objects, add, Finding, character=False)
     materials.check_color_attributes(where, objects, vertex_color, add, Finding)
     # The environment's file has no armature, so what hangs from the character stays put.
     riding = [o.name for o in objects if armature is not None and armature in _chain(o.parent)]

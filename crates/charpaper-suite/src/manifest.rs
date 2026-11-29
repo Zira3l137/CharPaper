@@ -716,6 +716,13 @@ pub struct EnvironmentEntry {
     /// The add-on writes them from its constraints.
     #[serde(default)]
     pub faces_camera: Vec<FacesCamera>,
+    /// Materials whose meshes show the scene reflected, tinted by their base
+    /// color, while the viewer has Mirrors on, and aren't drawn while it's
+    /// off. By material name. A mirror's mesh must be flat, lying along two of
+    /// its object's axes. The add-on writes them from the CharPaper Surface's
+    /// Mirror.
+    #[serde(default)]
+    pub mirrors: Vec<String>,
 }
 
 /// Wind on the character's physics chains. Gusts roll along with it, so

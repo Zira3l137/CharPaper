@@ -60,6 +60,8 @@ NORMALS = {"Normal": "Normal", "Coat Normal": "Coat Normal"}
 FED = (*NORMALS, "Baked Occlusion")
 # What an unlit material shows; the app draws only its color and alpha.
 UNLIT_INPUTS = {"Base Color", "Alpha"}
+# A mirror shows what it reflects, tinted by its Base Color, and nothing else.
+MIRROR_INPUTS = {"Base Color"}
 
 TRANSPARENCY = (
     ("SOLID", "Solid", "Not see-through"),
@@ -110,6 +112,12 @@ class CharPaperSurfaceNode(bpy.types.ShaderNodeCustomGroup):
         name="Absorption Distance", description="How far light goes inside it to take on the Absorption Color",
         subtype="DISTANCE", default=1.0, min=0.0001, soft_max=100.0, update=_rebuild,
     )
+    mirror: bpy.props.BoolProperty(
+        name="Mirror",
+        description="Shows the scene reflected, tinted by Base Color, while the viewer has Mirrors on. "
+                    "In an environment, on a flat mesh",
+        update=_rebuild,
+    )
     version: bpy.props.IntProperty(default=0, options={"HIDDEN"})
     # Which of FED were linked at the last build.
     fed: bpy.props.StringProperty(default="", options={"HIDDEN"})
@@ -139,6 +147,9 @@ class CharPaperSurfaceNode(bpy.types.ShaderNodeCustomGroup):
             _later()
 
     def draw_buttons(self, _context, layout):
+        layout.prop(self, "mirror", toggle=True, icon="MOD_MIRROR")
+        if self.mirror:
+            return
         layout.prop(self, "transparency", text="")
         if self.transparency == "CUTOUT":
             layout.prop(self, "cutoff")
@@ -284,6 +295,20 @@ def _build(node):
     out.location = (500, 0)
     fed = _fed(node)
 
+    if node.mirror:
+        # A perfect metal, which reflects as a mirror in EEVEE and Cycles. The app draws its
+        # own reflection over it instead.
+        shader = nodes.new("ShaderNodeBsdfPrincipled")
+        shader.location = (-200, 0)
+        links.new(given.outputs["Base Color"], shader.inputs["Base Color"])
+        shader.inputs["Metallic"].default_value = 1.0
+        shader.inputs["Roughness"].default_value = 0.0
+        links.new(shader.outputs[0], out.inputs["Surface"])
+        node.fed = fed
+        node.version = VERSION
+        _show(node)
+        return
+
     if node.unlit:
         # Blender's glTF importer's unlit: lit by nothing, and seen only by the camera.
         emission = nodes.new("ShaderNodeEmission")
@@ -362,16 +387,18 @@ def _show(node):
     """Hides the inputs the settings make meaningless."""
     for socket in node.inputs:
         name = socket.name
-        if node.unlit:
+        if node.mirror:
+            shown = name in MIRROR_INPUTS
+        elif node.unlit:
             shown = name in UNLIT_INPUTS
         else:
             shown = name != "Thickness" or node.refraction
         if name == "Alpha":
-            shown = node.transparency != "SOLID"
+            shown = node.transparency != "SOLID" and not node.mirror
         socket.hide = not shown and not socket.is_linked
     volume = node.outputs.get("Volume")
     if volume is not None:
-        volume.hide = not (node.refraction and not node.unlit) and not volume.is_linked
+        volume.hide = not (node.refraction and not node.unlit and not node.mirror) and not volume.is_linked
 
 
 def nodes_in(material):
