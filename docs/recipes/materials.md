@@ -2,12 +2,38 @@
 
 # Materials and textures
 
-**On this page:** [What comes over](#what-comes-over) · [Transparency](#transparency) · [Dithered or Blended](#dithered-or-blended) · [Hair, lashes and lace](#hair-lashes-and-lace) · [Glass](#glass) · [One side or both](#one-side-or-both) · [Glow](#glow) · [Normal maps](#normal-maps) · [Textures](#textures) · [Vertex colors](#vertex-colors) · [Warnings about materials](#warnings-about-materials)
+**On this page:** [The CharPaper Surface node](#the-charpaper-surface-node) · [What comes over](#what-comes-over) · [Transparency](#transparency) · [Dithered or Blended](#dithered-or-blended) · [Hair, lashes and lace](#hair-lashes-and-lace) · [Glass](#glass) · [One side or both](#one-side-or-both) · [Glow](#glow) · [Normal maps](#normal-maps) · [Textures](#textures) · [Vertex colors](#vertex-colors) · [Warnings about materials](#warnings-about-materials)
 
 The same for the character and the environment: every material goes out as glTF, so the app
-sees only what glTF can carry. Build materials from a **Principled BSDF** and **Image
-Texture** nodes. Anything procedural (Noise, Voronoi, Bump, color ramps feeding colors) has
-to be baked to an image first.
+sees only what glTF can carry. Build materials from a **CharPaper Surface** or a **Principled
+BSDF**, and **Image Texture** nodes. Anything procedural (Noise, Voronoi, Bump, color ramps
+feeding colors) has to be baked to an image first.
+
+## The CharPaper Surface node
+
+A shader node the add-on brings: a Principled BSDF with only the inputs the app draws, and
+the setups below that otherwise take extra nodes as settings on the node itself. Add it with
+*Add → Shader → CharPaper Surface*; it plugs itself into the Material Output if nothing is
+plugged in there.
+
+- **Transparency:** *Solid*, *Cutout* with its *Cutoff*, or *See-through*. See
+  [Transparency](#transparency).
+- **Unlit:** shows *Base Color* as it is, lit by nothing. See [Glow](#glow).
+- **Refraction:** bends what's seen through it, with an *Absorption Color* and *Distance*.
+  See [Glass](#glass).
+- **Baked Occlusion:** an ambient occlusion map baked for the mesh, plugged in through a
+  *Separate Color* node's Red.
+
+It's a node group inside: Blender draws it as it would those nodes, and the export lays them
+out in the material while it runs. Inputs a setting makes meaningless hide, unless something
+is plugged into them.
+
+**Converting.** *Material Properties → CharPaper* converts the active material: **Convert to
+CharPaper Surface** replaces a Principled BSDF, or the unlit setup, and the cutout, refraction
+and occlusion nodes around it; it says which inputs it left out because the app doesn't draw
+them. **Convert to Principled BSDF** lays the node's insides out in its place, so the material
+needs no add-on: anyone opening the .blend without it sees a red, empty node otherwise. The
+buttons below do every material of the suite's skins and environments.
 
 ## What comes over
 
@@ -28,6 +54,9 @@ to be baked to an image first.
 
 Blender 4.2 dropped the material's *Blend Mode* setting, and the glTF exporter doesn't
 read one anyway: it works out the kind of transparency from what feeds the **Alpha** input.
+
+With a CharPaper Surface, pick the kind with its *Transparency* setting and plug the
+image's *Alpha* into its Alpha. With a Principled BSDF:
 
 | Kind | In glTF | How to get it |
 |---|---|---|
@@ -76,9 +105,10 @@ Both work:
   grainy.
 - **A cutout** has hard edges, but no grain with any anti-aliasing:
   1. Plug the image's *Color* into *Base Color*.
-  2. Add a **Math** node set to **Round**, plug the image's *Alpha* into it, and its result
-     into the Principled BSDF's *Alpha*. For thinner or thicker strands, use **Greater Than**
-     instead and set the cutoff as its second value.
+  2. Set a CharPaper Surface to **Cutout** and plug the image's *Alpha* into its Alpha; the
+     *Cutoff* makes strands thinner or thicker. With a Principled BSDF instead, add a
+     **Math** node set to **Round**, plug the image's *Alpha* into it, and its result into
+     the Principled BSDF's *Alpha*; or **Greater Than**, with the cutoff as its second value.
 
 Leave **Backface Culling** unticked for cards seen from both sides. A cutout's edges
 stair-step a little; TAA smooths them best, MSAA only the mesh's own edges. The app
@@ -87,9 +117,26 @@ strands as thick at a distance as close up, so hair doesn't thin out or flicker 
 
 ## Glass
 
-Dithered glass needs nothing special. For Blended glass, keep each piece its own object so
-they sort against each other, tick **Backface Culling** on closed shapes, and untick the
-object's *Shadow* visibility unless it should cast a full shadow.
+Two kinds:
+
+- **See-through glass:** a See-through material with a low Alpha. Dithered needs nothing
+  special. For Blended glass, keep each piece its own object so they sort against each other,
+  tick **Backface Culling** on closed shapes, and untick the object's *Shadow* visibility
+  unless it should cast a full shadow.
+- **Glass that bends light:** *Transmission* at 1. On its own it's a thin sheet, a window
+  pane: what's behind shows through tinted by *Base Color*, but not bent. For solid glass, a
+  bottle or water, that bends what's behind by its *IOR*, turn on the CharPaper Surface's
+  **Refraction**, set *Thickness* to how thick the glass is, in meters, and plug its *Volume*
+  output into the Material Output's *Volume*. *Absorption Color* tints the light the
+  farther it goes inside: it's the color white light has after *Absorption Distance*.
+
+  With a Principled BSDF, the same takes a **Volume Absorption** node in the Material
+  Output's *Volume* (its *Density* is 1 / the distance) and a node group named **glTF
+  Material Output** with a *Thickness* input, which Blender's glTF exporter looks for by its
+  name. Convert to CharPaper Surface reads both.
+
+The app draws only opaque things through bending glass: see-through ones behind it are left
+out of what it bends.
 
 ## One side or both
 
@@ -108,9 +155,10 @@ everything shows both sides by default.
 - **Emission** on the Principled BSDF glows and lights nothing else: an emission of
   *Strength* 1 shows as bright as in Blender, and darkens or brightens with the exposure like
   everything else. Bright enough, it blooms.
-- **Unlit**: plug the image's *Color* straight into the Material Output's *Surface* (or use a
-  *Background* shader). The app shows the color as it is, ignoring the lights **and the
-  exposure**. Right for a screen or a sign that should look the same in any light.
+- **Unlit**: tick a CharPaper Surface's **Unlit**, or plug the image's *Color* straight into
+  the Material Output's *Surface* (or use a *Background* shader). The app shows the color as
+  it is, ignoring the lights **and the exposure**. Right for a screen or a sign that should
+  look the same in any light.
 - An **Emission shader** on its own exports as a black base color with the image as its
   glow. That glows fine, but a GIF never shows on it: the app plays GIFs on the base color.
   Use the unlit setup for a GIF screen.
@@ -153,6 +201,13 @@ tints the mesh in the app. Delete color attributes you don't need, or set *Verte
   show. A blue tip.
 - **"…takes alpha from a JPEG"**: save that image as a PNG and load the PNG.
 - **"…Sheen / Subsurface doesn't come over"**: a blue tip; the app shows the material without.
+  Convert to CharPaper Surface leaves them out.
+- **"…has a CharPaper Surface that isn't plugged into the Material Output's Surface"**: plug
+  it in, or delete it; whatever is plugged in is exported.
+- **"…is set to Cutout (See-through), but nothing is plugged into its Alpha"**: a blue tip; it
+  shows solid. **"…a Cutout with an Alpha typed in"**: a cutout needs a texture's Alpha.
+- **"…has Refraction on, but its Volume output isn't plugged in"**, **"…with a Transmission
+  of 0"**, **"…with a Thickness of 0"**: see [Glass](#glass).
 - **"…placed by different Mapping nodes"**: give all the material's textures one Mapping
   node, or bake the placement into the images.
 - **"…glows through an Emission shader"** on a GIF's material: see [Glow](#glow).
