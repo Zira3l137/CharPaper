@@ -23,7 +23,7 @@ impl Default for Volumes {
     }
 }
 
-// Which stage is heard.
+// Which stage is heard, and when the app keeps quiet.
 #[derive(Resource, Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Hearing {
@@ -31,10 +31,12 @@ pub struct Hearing {
     pub follow_cursor: bool,
     // Otherwise this one. While no monitor shows it, the first stage one does show stands in.
     pub stage: StageId,
+    // Fades out while another app makes sound, and comes back once it stops.
+    pub quiet_for_others: bool,
 }
 
 impl Default for Hearing {
     fn default() -> Self {
-        Self { follow_cursor: false, stage: StageId::FIRST }
+        Self { follow_cursor: false, stage: StageId::FIRST, quiet_for_others: true }
     }
 }

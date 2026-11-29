@@ -85,6 +85,15 @@ pub(crate) fn page() -> impl Bundle {
                 }
                 .switch(),
                 Setting {
+                    label: |l| fl!(l, "label-quiet-for-others"),
+                    help: |l| fl!(l, "help-quiet-for-others"),
+                    show: |w, l| Some(switch(l, w.resource::<Hearing>().quiet_for_others)),
+                    change: |w, step| {
+                        flip(&mut w.resource_mut::<Hearing>().quiet_for_others, step);
+                    },
+                }
+                .switch(),
+                Setting {
                     label: |l| fl!(l, "label-master-volume"),
                     help: |l| fl!(l, "help-master-volume"),
                     show: |w, _| Some(volume(w.resource::<Volumes>().master)),

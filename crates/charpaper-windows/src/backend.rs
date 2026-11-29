@@ -32,6 +32,7 @@ use crate::desktop::ShellWindows;
 use crate::monitors;
 use crate::options::Options;
 use crate::pointer::DesktopPointer;
+use crate::sound::OtherSound;
 use crate::sys;
 use crate::sys::Hwnd;
 
@@ -57,6 +58,8 @@ pub struct WindowsBackend {
     shell: Option<ShellWindows>,
     // Their Progman, shared with the watchdog thread.
     progman: Arc<AtomicUsize>,
+    // Started the first time it's asked for.
+    other_sound: Option<OtherSound>,
 }
 
 impl WindowsBackend {
@@ -70,7 +73,13 @@ impl WindowsBackend {
         if !shell.progman.is_null() {
             debug!("auto strategy resolves to {:?}", shell.recommended_strategy());
         }
-        Self { options, attached: AttachedWindows::default(), shell: None, progman: Arc::default() }
+        Self {
+            options,
+            attached: AttachedWindows::default(),
+            shell: None,
+            progman: Arc::default(),
+            other_sound: None,
+        }
     }
 }
 
@@ -208,6 +217,10 @@ impl WallpaperBackend for WindowsBackend {
 
     fn activity(&mut self) -> DesktopActivity {
         activity::desktop_activity(&self.attached.list())
+    }
+
+    fn others_playing(&mut self) -> Option<bool> {
+        Some(self.other_sound.get_or_insert_with(OtherSound::start).heard())
     }
 
     fn cursor_position(&mut self) -> Option<[i32; 2]> {

@@ -157,6 +157,7 @@ value-strength-strong = Strong
 
 section-sound = SOUND
 label-mute = Mute
+label-quiet-for-others = Quiet while others play
 label-master-volume = All sound
 label-music-volume = Music
 label-ambience-volume = Ambience
@@ -410,6 +411,7 @@ help-master-volume = How loud all of CharPaper's sound is.
 help-music-volume = How loud the environment's music is.
 help-ambience-volume = How loud the environment's background sounds are, such as rain or wind.
 help-character-volume = How loud the sounds of the character's animations are, such as footsteps.
+help-quiet-for-others = Fades CharPaper's sound out while another app plays sound, such as a video or a call, and brings it back a few seconds after that stops. Music picks up where it stopped.
 help-sound-follows-cursor = On: you hear the stage the pointer is on, and the sound moves with it from monitor to monitor. Off: you hear the stage picked in Sound from.
 help-sound-from = The stage you hear. While no monitor shows it, the first stage one does show is heard.
 help-language = The panel's language. System follows the language Windows is set to.

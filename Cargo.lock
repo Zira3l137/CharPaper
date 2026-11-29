@@ -2096,6 +2096,7 @@ dependencies = [
  "clap",
  "raw-window-handle",
  "tracing",
+ "windows",
  "windows-sys 0.61.2",
 ]
 

@@ -164,6 +164,13 @@ pub trait WallpaperBackend: Send + Sync + 'static {
         DesktopActivity::default()
     }
 
+    // Whether another app is making sound on the speakers the app plays to, for keeping quiet
+    // meanwhile. Polled about once a second, only while that setting is on, so it's fine to
+    // start watching on the first call. None when the backend can't tell.
+    fn others_playing(&mut self) -> Option<bool> {
+        None
+    }
+
     // Where the cursor is, wherever it is on screen, in physical pixels on the plane ScreenArea
     // uses. Polled every frame. None when unknown, which leaves the app to Bevy's own cursor
     // position, known only while the cursor is over one of its windows.

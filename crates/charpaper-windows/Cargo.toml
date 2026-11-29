@@ -4,7 +4,8 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
-# No bevy: the backend calls Win32 itself, through windows-sys's declarations.
+# No bevy: the backend calls Win32 itself, through windows-sys's declarations, and windows's
+# for COM.
 [dependencies]
 charpaper-wallpaper.workspace = true
 clap.workspace = true
@@ -12,6 +13,7 @@ raw-window-handle.workspace = true
 tracing.workspace = true
 
 [target.'cfg(windows)'.dependencies]
+windows.workspace = true
 windows-sys.workspace = true
 
 [lints]

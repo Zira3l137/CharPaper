@@ -45,7 +45,7 @@ point at its spot on the edge.
 |-----|--------------|
 | **Character** | Which character, a tile each with a close-up of it, its outfit and the outfit's parts (a tag each, to click on and off), **Pose & face** (animation and expression), **Place** (environment, camera, **Lock orbit**, and **Parallax**, the camera turning to show more of the pointer's side), the **Cursor** section (whether the character follows the cursor, how strongly, and whether it reacts to clicks) and the **Physics** section (whether hair and clothes swing, in high quality, in the wind, and when the pointer brushes them). |
 | **Look** | **Lighting** (sky strength and rotation, whether the sun follows the sky, the background and its blur, shadows), **Color** (view transform, exposure, white balance, saturation, contrast, LUT), then an effect to a section: bloom, depth of field, fog, ambient occlusion, ink strokes, and film (vignette, grain, aberration). |
-| **Sound** | **Mute**, volume for everything, and for music, ambience and the character's sounds each, and with more than one stage, which one you hear: **Follows the pointer**, or the stage in **Sound from**. What's playing, which of the environment's tracks it is, and buttons under it for the playing order (in order, shuffle or repeat one), the track before, play and pause, and the next track. Under them, **Track** lists every track to pick one from. |
+| **Sound** | **Mute**, **Quiet while others play**, volume for everything, and for music, ambience and the character's sounds each, and with more than one stage, which one you hear: **Follows the pointer**, or the stage in **Sound from**. What's playing, which of the environment's tracks it is, and buttons under it for the playing order (in order, shuffle or repeat one), the track before, play and pause, and the next track. Under them, **Track** lists every track to pick one from. |
 | **Performance** | The quality preset, frame rate limit and render scale, when to pause, and in **Advanced** what the presets set one by one, with the performance overlay. |
 | **Settings** | Wallpaper or window, the graphics card on a computer with two, start with Windows, updates, monitors, and the panel's language, colors, size, side and auto-hiding button. |
 
@@ -182,6 +182,12 @@ CharPaper stops drawing and playing sound, to leave the computer alone, when:
 - Windows' energy saver is on (**Energy saver**, on by default). Windows turns it on by
   itself when the battery runs low, and you can turn it on from Quick Settings;
 - you pause it from the [tray icon](#the-tray-icon), until you resume.
+
+With **Sound → Quiet while others play** (on by default), the sound alone fades out while
+another app plays sound on the same speakers, such as a video, music or a call, and comes
+back a few seconds after it stops. Music picks up where it stopped. Windows' own
+notification sounds, and apps muted or turned all the way down in the volume mixer, don't
+count.
 
 ## Where your settings live
 

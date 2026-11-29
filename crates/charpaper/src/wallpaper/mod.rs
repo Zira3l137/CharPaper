@@ -14,6 +14,7 @@ use charpaper_wallpaper::WallpaperBackend;
 use charpaper_wallpaper::WallpaperConfig;
 use charpaper_wallpaper::WindowKey;
 
+pub(crate) use activity::OthersPlaying;
 pub(crate) use activity::Paused;
 pub(crate) use activity::ReadActivity;
 pub use keeper::KeeperArgs;

@@ -95,6 +95,16 @@ windows-sys = { version = "0.61", default-features = false, features = [
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
 ] }
+# The Windows API as COM objects, which windows-sys leaves out: the audio sessions, for keeping
+# quiet while another app plays. Kept to the version cpal and wgpu build already, which turn on
+# all of these but Endpoints.
+windows = { version = "0.62", features = [
+    "Win32_Media_Audio",
+    "Win32_Media_Audio_Endpoints",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Variant",
+] }
 # The icon in the notification area and its menu. Without its default feature, which is only
 # the Linux tray.
 tray-icon = { version = "0.27", default-features = false }

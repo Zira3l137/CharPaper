@@ -13,6 +13,7 @@ use charpaper_settings::RenderSettings;
 use charpaper_ui::PanelHovered;
 use charpaper_ui::WakeApp;
 
+use crate::wallpaper::OthersPlaying;
 use crate::wallpaper::Paused;
 use crate::wallpaper::ReadActivity;
 
@@ -24,8 +25,8 @@ const PANEL_FPS: f64 = 60.0;
 // as Windows' timer tick, about 16 ms, where thread::sleep uses a high-resolution timer.
 const PRECISE: Duration = Duration::from_millis(20);
 
-// How often the app draws, and whether it plays sound, given the frame limit, the panel and
-// whether the desktop says to rest.
+// How often the app draws, and whether it plays sound, given the frame limit, the panel,
+// whether the desktop says to rest and whether another app is playing sound.
 //
 // winit's reactive mode can't be trusted with the limit: on Windows Bevy asks for a redraw
 // after each frame it runs on time, and the redraw comes back as a window event, which runs
@@ -49,7 +50,9 @@ impl Plugin for PacingPlugin {
                             .or_eager(resource_changed::<Paused>)
                             .or_eager(resource_changed::<PanelHovered>),
                     ),
-                    hush_while_paused.run_if(resource_changed::<Paused>),
+                    hush.run_if(
+                        resource_changed::<Paused>.or_eager(resource_changed::<OthersPlaying>),
+                    ),
                 )
                     .after(ReadActivity),
             )
@@ -102,9 +105,9 @@ struct Pace {
     started: Instant,
 }
 
-// Whatever stops the drawing stops the sound too.
-fn hush_while_paused(paused: Res<Paused>, mut hush: ResMut<Hush>) {
-    hush.set_if_neq(Hush(paused.0.is_some()));
+// Whatever stops the drawing stops the sound too, and so does another app's sound.
+fn hush(paused: Res<Paused>, others: Res<OthersPlaying>, mut hush: ResMut<Hush>) {
+    hush.set_if_neq(Hush(paused.0.is_some() || others.0));
 }
 
 fn set_pace(

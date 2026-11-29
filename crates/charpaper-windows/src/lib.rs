@@ -10,6 +10,7 @@ mod options;
 mod pointer;
 mod screen;
 mod shell;
+mod sound;
 mod startup;
 mod sys;
 
