@@ -17,6 +17,7 @@ use charpaper_settings::FogQuality;
 use charpaper_settings::FogResolution;
 use charpaper_settings::FpsLimit;
 use charpaper_settings::Graphics;
+use charpaper_settings::Mirrors;
 use charpaper_settings::RENDER_SCALES;
 use charpaper_settings::RenderSettings;
 use charpaper_settings::ShadowQuality;
@@ -152,6 +153,10 @@ fn anti_aliasings(support: MsaaSupport) -> Vec<AntiAliasing> {
 // Fog only shows in an environment with fog boxes.
 fn foggy(world: &World) -> bool {
     shown_environment(world).is_some_and(|e| !e.settings.fog.is_empty())
+}
+
+fn mirrored(world: &World) -> bool {
+    shown_environment(world).is_some_and(|e| !e.settings.mirrors.is_empty())
 }
 
 // The rows that tune the blur, while there is one.
@@ -1158,6 +1163,27 @@ fn advanced() -> impl Bundle {
                 },
                 change: |w, step| {
                     tune(w, |g, _| pick(&FogResolution::ALL, &mut g.fog_resolution, step));
+                },
+            }
+            .segments(),
+            Setting {
+                label: |l| fl!(l, "label-mirrors"),
+                help: |l| fl!(l, "help-mirrors"),
+                show: |w, l| {
+                    let graphics = w.focused::<Graphics>()?;
+                    let label = |mirrors: &Mirrors| match mirrors {
+                        Mirrors::Off => fl!(l, "value-off"),
+                        Mirrors::Half => fl!(l, "value-half"),
+                        Mirrors::Full => fl!(l, "value-full"),
+                    };
+                    Some(choice(&Mirrors::ALL, &graphics.mirrors(), label).when(mirrored(w)))
+                },
+                change: |w, step| {
+                    tune(w, |g, _| {
+                        let mut mirrors = g.mirrors();
+                        pick(&Mirrors::ALL, &mut mirrors, step);
+                        g.mirrors = Some(mirrors);
+                    });
                 },
             }
             .segments(),

@@ -62,6 +62,10 @@ pub struct Graphics {
     pub stroke_strength: StrokeStrength,
     pub stroke_creases: bool,
     pub stroke_hand_drawn: bool,
+    // None, as saved before mirrors, is the preset's: its own default, not the struct's, which
+    // is Fancy's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mirrors: Option<Mirrors>,
     // What the preset lets show.
     pub allowed: Allowed,
 }
@@ -87,6 +91,7 @@ impl Default for Graphics {
             stroke_strength: StrokeStrength::default(),
             stroke_creases: true,
             stroke_hand_drawn: false,
+            mirrors: None,
             allowed: Allowed::default(),
         };
         if let Some(tuning) = graphics.preset.tuning() {
@@ -101,6 +106,10 @@ pub const RENDER_SCALES: [u32; 3] = [50, 75, 100];
 impl Graphics {
     pub fn scale_percent(&self) -> u32 {
         RENDER_SCALES.into_iter().min_by_key(|s| s.abs_diff(self.render_scale)).unwrap_or(100)
+    }
+
+    pub fn mirrors(&self) -> Mirrors {
+        self.mirrors.or_else(|| self.preset.tuning().map(|t| t.mirrors)).unwrap_or_default()
     }
 }
 
@@ -448,6 +457,31 @@ impl FogQuality {
             FogQuality::Medium => 0.15,
             FogQuality::High => 0.075,
             FogQuality::Ultra => 0.0375,
+        }
+    }
+}
+
+// How sharply an environment's mirrors reflect: each one in sight draws the scene once more,
+// at the pixels it covers on screen, or a quarter of them at Half. Off, mirrors aren't drawn,
+// and whatever the environment has behind them shows instead.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Mirrors {
+    Off,
+    Half,
+    #[default]
+    Full,
+}
+
+impl Mirrors {
+    pub const ALL: [Mirrors; 3] = [Mirrors::Off, Mirrors::Half, Mirrors::Full];
+
+    // A mirror's reflection pixels for each of its pixels on screen, across and down.
+    pub fn scale(self) -> Option<f32> {
+        match self {
+            Mirrors::Off => None,
+            Mirrors::Half => Some(0.5),
+            Mirrors::Full => Some(1.0),
         }
     }
 }

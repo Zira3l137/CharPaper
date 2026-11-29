@@ -7,6 +7,7 @@ use crate::render::DepthOfFieldQuality;
 use crate::render::FogQuality;
 use crate::render::FogResolution;
 use crate::render::Graphics;
+use crate::render::Mirrors;
 use crate::render::RenderSettings;
 use crate::render::ShadowQuality;
 use crate::render::ShadowUpdates;
@@ -97,6 +98,7 @@ pub struct Tuning {
     pub fog_resolution: FogResolution,
     pub ambient_occlusion: bool,
     pub ambient_occlusion_quality: AmbientOcclusionQuality,
+    pub mirrors: Mirrors,
     pub allowed: Allowed,
     // In RenderSettings, shared by every stage.
     pub shadow_quality: ShadowQuality,
@@ -122,6 +124,7 @@ impl Tuning {
             fog_resolution: graphics.fog_resolution,
             ambient_occlusion: graphics.ambient_occlusion,
             ambient_occlusion_quality: graphics.ambient_occlusion_quality,
+            mirrors: graphics.mirrors(),
             allowed: graphics.allowed,
             shadow_quality: render.shadow_quality,
             shadow_updates: render.shadow_updates,
@@ -145,12 +148,13 @@ impl Tuning {
         graphics.fog_resolution = self.fog_resolution;
         graphics.ambient_occlusion = self.ambient_occlusion;
         graphics.ambient_occlusion_quality = self.ambient_occlusion_quality;
+        graphics.mirrors = Some(self.mirrors);
         graphics.allowed = self.allowed;
     }
 }
 
-// Nothing costly, everything else at its cheapest. Very low fog is meant for jitter, so it
-// keeps the jitter for whoever turns fog back on.
+// Nothing costly, everything else at its cheapest: no mirrors. Very low fog is meant for
+// jitter, so it keeps the jitter for whoever turns fog back on.
 const FASTEST: Tuning = Tuning {
     render_scale: 50,
     anti_aliasing: AntiAliasing::Off,
@@ -162,13 +166,15 @@ const FASTEST: Tuning = Tuning {
     fog_resolution: FogResolution::Quarter,
     ambient_occlusion: false,
     ambient_occlusion_quality: AmbientOcclusionQuality::Low,
+    mirrors: Mirrors::Off,
     allowed: Allowed::NONE,
     shadow_quality: ShadowQuality::Low,
     shadow_updates: ShadowUpdates::EveryOtherFrame,
 };
 
 // Still nothing costly, but what is cheap to make nicer is: fog at a sixteenth of the pixels
-// with jitter costs little, and the film effects next to nothing.
+// with jitter costs little, and the film effects next to nothing. Mirrors at a quarter of
+// their pixels.
 const MODERATE: Tuning = Tuning {
     render_scale: 75,
     anti_aliasing: AntiAliasing::Msaa4,
@@ -180,6 +186,7 @@ const MODERATE: Tuning = Tuning {
     fog_resolution: FogResolution::Quarter,
     ambient_occlusion: false,
     ambient_occlusion_quality: AmbientOcclusionQuality::Low,
+    mirrors: Mirrors::Half,
     allowed: Allowed { strokes: false, bloom: false, ..Allowed::ALL },
     shadow_quality: ShadowQuality::Medium,
     shadow_updates: ShadowUpdates::EveryOtherFrame,
@@ -199,6 +206,7 @@ const FANCY: Tuning = Tuning {
     fog_resolution: FogResolution::Half,
     ambient_occlusion: false,
     ambient_occlusion_quality: AmbientOcclusionQuality::High,
+    mirrors: Mirrors::Full,
     allowed: Allowed::ALL,
     shadow_quality: ShadowQuality::Medium,
     shadow_updates: ShadowUpdates::EveryFrame,
@@ -216,6 +224,7 @@ const BEST: Tuning = Tuning {
     fog_resolution: FogResolution::Full,
     ambient_occlusion: true,
     ambient_occlusion_quality: AmbientOcclusionQuality::Ultra,
+    mirrors: Mirrors::Full,
     allowed: Allowed::ALL,
     shadow_quality: ShadowQuality::High,
     shadow_updates: ShadowUpdates::EveryFrame,
@@ -311,6 +320,14 @@ mod tests {
         graphics.pick(Preset::Custom, &mut render);
         assert_eq!(Tuning::of(&graphics, &render), before);
         assert_eq!(graphics.preset, Preset::Custom);
+    }
+
+    #[test]
+    fn mirrors_saved_before_them_follow_the_preset() {
+        let graphics: Graphics = toml::from_str("preset = \"fastest\"").unwrap();
+        assert_eq!(graphics.mirrors(), Mirrors::Off);
+        let graphics: Graphics = toml::from_str("preset = \"moderate\"").unwrap();
+        assert_eq!(graphics.mirrors(), Mirrors::Half);
     }
 
     #[test]

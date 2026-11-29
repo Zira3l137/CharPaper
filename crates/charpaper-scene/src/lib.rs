@@ -18,6 +18,7 @@ mod live;
 mod look;
 mod lut;
 mod materials;
+mod mirror;
 mod pack_source;
 mod props;
 mod render;
@@ -138,6 +139,6 @@ impl Plugin for ScenePlugin {
                 strokes::StrokesPlugin,
                 facing::FacingPlugin,
             ))
-            .add_plugins((live::LivePlugin, taa::TaaPlugin));
+            .add_plugins((live::LivePlugin, taa::TaaPlugin, mirror::MirrorPlugin));
     }
 }
