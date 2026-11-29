@@ -175,7 +175,8 @@ def check(where, objects, add, Finding, character):
             if dropped:
                 verb = "doesn't" if len(dropped) == 1 else "don't"
                 add(Finding(
-                    f"{name}: {' and '.join(dropped)} {verb} come over to the app",
+                    f"{name}: {' and '.join(dropped)} {verb} come over to the app. Convert to "
+                    "CharPaper Surface, in the material's CharPaper panel, leaves only what does",
                     obj,
                     severity="INFO",
                 ))

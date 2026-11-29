@@ -6,8 +6,8 @@ settings rebuild that group: a cutout's Math node, the unlit arrangement Blender
 importer makes, the Volume Absorption and the "glTF Material Output" group for refraction.
 
 The glTF exporter reads through Blender's own group nodes only, so for an export each node's
-insides are laid out in its material in its place (expanded). Without the add-on Blender
-can't draw the node at all.
+insides are laid out in its material in its place (expanded), as Convert to Principled
+(convert.py) does for good. Without the add-on Blender can't draw the node at all.
 
 Each node owns its group: copying one copies its group too.
 """
@@ -151,6 +151,10 @@ class CharPaperSurfaceNode(bpy.types.ShaderNodeCustomGroup):
             col = layout.column(align=True)
             col.prop(self, "absorption_color", text="")
             col.prop(self, "absorption_distance")
+
+    def draw_buttons_ext(self, context, layout):
+        self.draw_buttons(context, layout)
+        layout.operator("charpaper.convert_principled", icon="NODE_MATERIAL").scope = "MATERIAL"
 
     def draw_label(self):
         return "CharPaper Surface"
@@ -459,6 +463,19 @@ def expand(tree, node):
             to = _socket(copies[link.to_node.name].inputs, link.to_node.inputs, link.to_socket)
             tree.links.new(frm, to)
     return list(copies.values())
+
+
+def flatten(tree, node):
+    """Replaces the node with its insides for good."""
+    global _building
+    _building = True
+    try:
+        added = expand(tree, node)
+        tree.nodes.remove(node)
+    finally:
+        _building = False
+    if added:
+        tree.nodes.active = added[0]
 
 
 def _socket(mine, theirs, socket):

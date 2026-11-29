@@ -1,3 +1,4 @@
+from . import convert
 from . import front
 from . import gaze
 from . import hotspots
@@ -32,11 +33,13 @@ def register():
     hotspots.register()
     physics.register()
     surface.register()
+    convert.register()
     ui.register()
 
 
 def unregister():
     ui.unregister()
+    convert.unregister()
     surface.unregister()
     physics.unregister()
     hotspots.unregister()
