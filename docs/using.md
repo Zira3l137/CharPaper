@@ -54,7 +54,7 @@ extra cameras; no **Follow cursor** row means its author didn't set gaze up, and
 **Reactions** row means the character has no hotspots. The **Physics** section shows only
 for a character whose hair or clothes swing, and **Wind** only in an environment with wind.
 Fog shows only in an environment with fog, Depth of field only through a camera that asks
-for it, and Ambient occlusion only with a sky and anti-aliasing other than 4x, which it
+for it, and Ambient occlusion only with a sky and anti-aliasing other than MSAA, which it
 can't run with. A setting's finer rows hide while it's off.
 
 Some sections start folded, and a folded section says at the end of its title how it's

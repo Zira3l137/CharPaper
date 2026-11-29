@@ -4,6 +4,7 @@ use charpaper_scene::ActiveSuite;
 use charpaper_scene::CharacterState;
 use charpaper_scene::Focused;
 use charpaper_scene::LookEdited;
+use charpaper_scene::MsaaSupport;
 use charpaper_scene::RestoreLook;
 use charpaper_scene::focused_changed;
 use charpaper_settings::Allowed;
@@ -144,7 +145,16 @@ fn restore_banner() -> impl Bundle {
 fn occludable(world: &World, graphics: &Graphics) -> bool {
     let sky_lit =
         shown_environment(world).is_some_and(|e| e.sky().is_some() || e.reflections().is_some());
-    sky_lit && graphics.anti_aliasing != AntiAliasing::Msaa4
+    sky_lit && !graphics.anti_aliasing.is_msaa()
+}
+
+fn msaa_support(world: &World) -> MsaaSupport {
+    world.get_resource::<MsaaSupport>().copied().unwrap_or_default()
+}
+
+// 8x only where the GPU can take it.
+fn anti_aliasings(support: MsaaSupport) -> Vec<AntiAliasing> {
+    AntiAliasing::ALL.into_iter().filter(|&aa| support.allows(aa) == aa).collect()
 }
 
 // Fog only shows in an environment with fog boxes.
@@ -1034,18 +1044,25 @@ fn advanced() -> impl Bundle {
                 label: |l| fl!(l, "label-anti-aliasing"),
                 help: |l| fl!(l, "help-anti-aliasing"),
                 show: |w, l| {
-                    let current = w.focused::<Graphics>()?.anti_aliasing;
-                    Some(choice(&AntiAliasing::ALL, &current, |aa| match aa {
+                    let support = msaa_support(w);
+                    let current = support.allows(w.focused::<Graphics>()?.anti_aliasing);
+                    Some(choice(&anti_aliasings(support), &current, |aa| match aa {
                         AntiAliasing::Off => on_off(l, false),
-                        AntiAliasing::Msaa4 => "4x".into(),
+                        AntiAliasing::Msaa4 => "MSAA 4x".into(),
+                        AntiAliasing::Msaa8 => "MSAA 8x".into(),
                         AntiAliasing::Taa => "TAA".into(),
                     }))
                 },
                 change: |w, step| {
-                    tune(w, |g, _| pick(&AntiAliasing::ALL, &mut g.anti_aliasing, step));
+                    let support = msaa_support(w);
+                    tune(w, |g, _| {
+                        let mut current = support.allows(g.anti_aliasing);
+                        pick(&anti_aliasings(support), &mut current, step);
+                        g.anti_aliasing = current;
+                    });
                 },
             }
-            .segments(),
+            .picker(),
             Setting {
                 label: |l| fl!(l, "label-shadow-quality"),
                 help: |l| fl!(l, "help-shadow-quality"),

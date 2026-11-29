@@ -311,7 +311,7 @@ fn plan(saved: &Setup, fog: bool, shadows: Option<bool>) -> Vec<Row> {
             rows.push(changed(saved, label, |s| s.render.shadow_updates = updates));
         }
     }
-    if saved.graphics.anti_aliasing != AntiAliasing::Msaa4 {
+    if !saved.graphics.anti_aliasing.is_msaa() {
         let on = saved.graphics.ambient_occlusion;
         let label = if on { "ambient occlusion off" } else { "ambient occlusion on" };
         rows.push(changed(saved, label, |s| s.graphics.ambient_occlusion = !on));
@@ -451,6 +451,7 @@ fn anti_aliasing_name(anti_aliasing: AntiAliasing) -> &'static str {
     match anti_aliasing {
         AntiAliasing::Off => "off",
         AntiAliasing::Msaa4 => "4x MSAA",
+        AntiAliasing::Msaa8 => "8x MSAA",
         AntiAliasing::Taa => "TAA",
     }
 }

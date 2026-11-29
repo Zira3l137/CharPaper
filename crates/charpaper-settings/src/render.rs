@@ -131,9 +131,9 @@ impl FpsLimit {
     }
 }
 
-// MSAA only at a sample count every GPU supports: an unsupported one crashes on the first
-// frame. TAA blends each frame with the ones before, but can leave faint trails behind
-// motion, more so at low frame rates.
+// Every GPU takes 4 MSAA samples. 8 only where the GPU says it can: an unsupported count
+// crashes on the first frame, so the scene draws 8x as 4x elsewhere. TAA blends each frame
+// with the ones before, but can leave faint trails behind motion, more so at low frame rates.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AntiAliasing {
@@ -141,11 +141,18 @@ pub enum AntiAliasing {
     #[default]
     #[serde(rename = "4x")]
     Msaa4,
+    #[serde(rename = "8x")]
+    Msaa8,
     Taa,
 }
 
 impl AntiAliasing {
-    pub const ALL: [AntiAliasing; 3] = [AntiAliasing::Off, AntiAliasing::Msaa4, AntiAliasing::Taa];
+    pub const ALL: [AntiAliasing; 4] =
+        [AntiAliasing::Off, AntiAliasing::Msaa4, AntiAliasing::Msaa8, AntiAliasing::Taa];
+
+    pub fn is_msaa(self) -> bool {
+        matches!(self, AntiAliasing::Msaa4 | AntiAliasing::Msaa8)
+    }
 }
 
 // Only for cameras whose suite asks for depth of field, whose lens sets how much blurs.

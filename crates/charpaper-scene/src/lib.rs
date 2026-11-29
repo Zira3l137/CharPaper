@@ -51,6 +51,7 @@ pub use look::LookEdited;
 pub use look::Resolved;
 pub use look::RestoreLook;
 pub use pack_source::suite_source;
+pub use render::MsaaSupport;
 pub use screens::Screen;
 pub use screens::ScreenPlace;
 pub use screens::ScreenMonitor;

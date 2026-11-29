@@ -48,8 +48,9 @@ as EEVEE draws it:
   and panes of glass are always in the right order; its shadow is as see-through as it is;
   and depth of field, fog and ambient occlusion treat it as the surface it is. Ink strokes
   leave it alone. With **TAA** anti-aliasing the pattern changes every frame and blends into
-  smooth transparency. With **4× MSAA** each pixel is split four ways, so the pattern is four
-  times finer: smooth from a little way off, faintly grainy close up. With anti-aliasing
+  smooth transparency. With **MSAA 4x** each pixel is split four ways, so the pattern is four
+  times finer: smooth from a little way off, faintly grainy close up. **MSAA 8x** splits it
+  eight ways, on graphics cards that can, and is twice as fine again. With anti-aliasing
   off it looks grainy, like a fine screen.
 - **Blended**: mixed over what's behind, smooth with any anti-aliasing. But:
   - **It's sorted per object, not per face.** Of two blended objects the farther is drawn
@@ -71,7 +72,7 @@ every see-through material blended, since a still picture can't smooth the grain
 Both work:
 
 - **Dithered see-through** keeps soft strand edges, and sorts and shadows properly. Under
-  TAA it looks like Blender's viewport, under 4× MSAA nearly so; with anti-aliasing off it's
+  TAA it looks like Blender's viewport, under MSAA nearly so; with anti-aliasing off it's
   grainy.
 - **A cutout** has hard edges, but no grain with any anti-aliasing:
   1. Plug the image's *Color* into *Base Color*.
@@ -80,7 +81,7 @@ Both work:
      instead and set the cutoff as its second value.
 
 Leave **Backface Culling** unticked for cards seen from both sides. A cutout's edges
-stair-step a little; TAA smooths them best, 4× MSAA only the mesh's own edges. The app
+stair-step a little; TAA smooths them best, MSAA only the mesh's own edges. The app
 makes smaller copies of every texture for distant views (mipmaps) and keeps a cutout's
 strands as thick at a distance as close up, so hair doesn't thin out or flicker away.
 

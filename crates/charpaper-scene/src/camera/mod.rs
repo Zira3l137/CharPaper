@@ -19,6 +19,7 @@ use crate::camera::orbit::PITCH_LIMIT;
 use crate::camera::orbit::update_camera_transform;
 use crate::camera::rig::Following;
 use crate::environment::ShownEnvironment;
+use crate::render::MsaaSupport;
 use crate::render::SceneImage;
 use crate::render::ScreenParts;
 use crate::render::screen_parts;
@@ -121,6 +122,7 @@ fn spawn_screen_cameras(
     keys: Query<&StageKey>,
     screens: Query<(Entity, &Screen, &ShowsStage), Without<ScreenParts>>,
     windows: Query<&Window>,
+    support: Res<MsaaSupport>,
 ) {
     for (entity, screen, shows) in &screens {
         let view = views
@@ -133,8 +135,15 @@ fn spawn_screen_cameras(
         else {
             continue;
         };
-        let (target, mut parts) =
-            screen_parts(&mut commands, &mut images, &mut materials, screen, window, graphics);
+        let (target, mut parts) = screen_parts(
+            &mut commands,
+            &mut images,
+            &mut materials,
+            screen,
+            window,
+            graphics,
+            *support,
+        );
         // Only the pointer over the scene steers the orbit, so anything drawn on top of the
         // scene, such as the settings panel, keeps its scrolls and drags to itself.
         commands

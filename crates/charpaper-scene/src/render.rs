@@ -1,8 +1,10 @@
 use bevy::anti_alias::taa::TemporalAntiAliasing;
 use bevy::asset::embedded_asset;
 use bevy::camera::RenderTarget;
+use bevy::core_pipeline::core_3d::CORE_3D_DEPTH_FORMAT;
 use bevy::core_pipeline::prepass::DepthPrepass;
 use bevy::core_pipeline::prepass::MotionVectorPrepass;
+use bevy::core_pipeline::prepass::NORMAL_PREPASS_FORMAT;
 use bevy::core_pipeline::prepass::NormalPrepass;
 use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::light::DirectionalLightShadowMap;
@@ -16,6 +18,10 @@ use bevy::render::render_resource::AsBindGroup;
 use bevy::render::render_resource::Extent3d;
 use bevy::render::render_resource::ShaderType;
 use bevy::render::render_resource::TextureFormat;
+use bevy::render::renderer::RenderAdapter;
+use bevy::render::renderer::RenderDevice;
+use bevy::render::settings::WgpuFeatures;
+use bevy::render::view::ViewTarget;
 use bevy::shader::ShaderRef;
 use bevy::window::WindowRef;
 use charpaper_settings::AntiAliasing;
@@ -39,6 +45,8 @@ impl Plugin for RenderPlugin {
         embedded_asset!(app, "scene_image.wgsl");
         let new_camera = any_match_filter::<Added<SceneCamera>>;
         app.add_plugins(UiMaterialPlugin::<SceneImage>::default())
+            .init_resource::<MsaaSupport>()
+            .add_systems(Startup, check_msaa_support)
             .add_observer(remove_screen_parts)
             .add_systems(
                 Update,
@@ -53,6 +61,46 @@ impl Plugin for RenderPlugin {
                     .in_set(SceneSet::Run),
             );
     }
+}
+
+// What MSAA this GPU can take on every texture a scene multisamples: the picture, the depth
+// and the normals strokes read. 4 samples always; 8 when the GPU says so.
+#[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct MsaaSupport {
+    pub eight: bool,
+}
+
+impl MsaaSupport {
+    // What the scene draws for the setting: 8x as 4x where the GPU can't take 8.
+    pub fn allows(self, anti_aliasing: AntiAliasing) -> AntiAliasing {
+        match anti_aliasing {
+            AntiAliasing::Msaa8 if !self.eight => AntiAliasing::Msaa4,
+            other => other,
+        }
+    }
+}
+
+// wgpu only reports counts other than 1 and 4 with the adapter-specific format feature on,
+// which Bevy asks for by default.
+fn check_msaa_support(
+    mut support: ResMut<MsaaSupport>,
+    adapter: Option<Res<RenderAdapter>>,
+    device: Option<Res<RenderDevice>>,
+) {
+    let (Some(adapter), Some(device)) = (adapter, device) else {
+        return;
+    };
+    let specific =
+        device.features().contains(WgpuFeatures::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES);
+    let formats = [ViewTarget::TEXTURE_FORMAT_HDR, CORE_3D_DEPTH_FORMAT, NORMAL_PREPASS_FORMAT];
+    let eight = specific
+        && formats.into_iter().all(|format| {
+            adapter.get_texture_format_features(format).flags.sample_count_supported(8)
+        });
+    if !eight {
+        info!("this graphics card can't do 8x MSAA; 8x draws as 4x");
+    }
+    support.eight = eight;
 }
 
 // What the scene added to a Screen to draw on it. Despawned along with the screen.
@@ -105,6 +153,7 @@ pub(crate) fn screen_parts(
     screen: &Screen,
     window: &Window,
     graphics: &Graphics,
+    support: MsaaSupport,
 ) -> (impl Bundle, ScreenParts) {
     let size = scaled(window, graphics);
     let image =
@@ -144,7 +193,7 @@ pub(crate) fn screen_parts(
         image: image.clone(),
         material,
     };
-    ((RenderTarget::from(image), msaa(graphics.anti_aliasing)), parts)
+    ((RenderTarget::from(image), msaa(graphics.anti_aliasing, support)), parts)
 }
 
 fn remove_screen_parts(
@@ -221,6 +270,7 @@ pub(crate) fn apply_anti_aliasing(
     cameras: Query<(Entity, Ref<SceneCamera>)>,
     stage_of: StageOf,
     graphics: Query<Ref<Graphics>>,
+    support: Res<MsaaSupport>,
 ) {
     for (camera, marker) in &cameras {
         let new = marker.is_added();
@@ -231,9 +281,9 @@ pub(crate) fn apply_anti_aliasing(
             continue;
         }
         let taa = graphics.anti_aliasing == AntiAliasing::Taa;
-        let ssao = graphics.ambient_occlusion && graphics.anti_aliasing != AntiAliasing::Msaa4;
+        let ssao = graphics.ambient_occlusion && !graphics.anti_aliasing.is_msaa();
         let mut camera = commands.entity(camera);
-        camera.insert(msaa(graphics.anti_aliasing));
+        camera.insert(msaa(graphics.anti_aliasing, *support));
         if taa {
             camera.insert(TemporalAntiAliasing::default());
         } else {
@@ -285,10 +335,11 @@ fn scaled(window: &Window, graphics: &Graphics) -> UVec2 {
     (physical * scale).round().as_uvec2().max(UVec2::ONE)
 }
 
-fn msaa(anti_aliasing: AntiAliasing) -> Msaa {
-    match anti_aliasing {
+fn msaa(anti_aliasing: AntiAliasing, support: MsaaSupport) -> Msaa {
+    match support.allows(anti_aliasing) {
         AntiAliasing::Off | AntiAliasing::Taa => Msaa::Off,
         AntiAliasing::Msaa4 => Msaa::Sample4,
+        AntiAliasing::Msaa8 => Msaa::Sample8,
     }
 }
 
