@@ -3,7 +3,6 @@ mod orbit;
 mod parallax;
 mod rig;
 
-use bevy::anti_alias::taa::TemporalAntiAliasing;
 use bevy::camera::Hdr;
 use bevy::camera::visibility::VisibilitySystems;
 use bevy::prelude::*;
@@ -33,6 +32,7 @@ use crate::stage::StageOf;
 use crate::stage::sync_stages;
 use crate::suite::ActiveSuite;
 use crate::suite::Remembered;
+use crate::taa::SceneTaa;
 
 const ORBIT_FOCUS: [f32; 3] = [0.0, 1.0, 0.0];
 const ORBIT_RADIUS: f32 = 2.0;
@@ -207,7 +207,7 @@ fn orbit_for(view: Option<&charpaper_suite::Camera>) -> OrbitCamera {
 fn reset_history(
     views: Query<(Entity, Ref<Following>, &ChildOf), With<SceneView>>,
     stages: Query<Ref<ShownEnvironment>>,
-    mut cameras: Query<(&mut TemporalAntiAliasing, &ChildOf)>,
+    mut cameras: Query<(&mut SceneTaa, &ChildOf)>,
 ) {
     for (view, following, stage) in &views {
         let shown = stages.get(stage.parent()).is_ok_and(|shown| shown.is_changed());

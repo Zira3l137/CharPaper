@@ -1,4 +1,3 @@
-use bevy::anti_alias::taa::TemporalAntiAliasing;
 use bevy::camera::SubCameraView;
 use bevy::camera::primitives::Frustum;
 use bevy::camera::visibility::VisibilitySystems;
@@ -14,6 +13,7 @@ use crate::camera::SceneCamera;
 use crate::render::ScreenParts;
 use crate::screens::ScreenPlace;
 use crate::screens::ShowsStage;
+use crate::taa::SceneTaa;
 
 // Span mode: the screens show one wide view between them, as if their monitors were a single
 // screen. Every camera keeps the shared pose and lens, and renders only its own monitor's part
@@ -37,7 +37,7 @@ impl Plugin for SpanPlugin {
 fn cut_views(
     settings: Option<Res<ScreenSettings>>,
     screens: Query<(&ScreenParts, &ShowsStage, Option<&ScreenPlace>)>,
-    mut cameras: Query<(&mut Camera, Option<&mut TemporalAntiAliasing>), With<SceneCamera>>,
+    mut cameras: Query<(&mut Camera, Option<&mut SceneTaa>), With<SceneCamera>>,
 ) {
     let mut wholes: BTreeMap<StageId, (IRect, usize)> = BTreeMap::new();
     for (_, shows, place) in &screens {

@@ -1,4 +1,4 @@
-use bevy::anti_alias::taa::TemporalAntiAliasing;
+use bevy::anti_alias::contrast_adaptive_sharpening::ContrastAdaptiveSharpening;
 use bevy::asset::embedded_asset;
 use bevy::camera::RenderTarget;
 use bevy::core_pipeline::core_3d::CORE_3D_DEPTH_FORMAT;
@@ -37,6 +37,7 @@ use crate::screens::Unseen;
 use crate::stage::StageOf;
 use crate::strokes::SceneStrokes;
 use crate::strokes::scene_strokes;
+use crate::taa::SceneTaa;
 
 pub(crate) struct RenderPlugin;
 
@@ -218,6 +219,7 @@ pub(crate) fn fit_scene_targets(
     graphics: Query<&Graphics>,
     mut images: ResMut<Assets<Image>>,
     mut materials: ResMut<Assets<SceneImage>>,
+    mut taa: Query<&mut SceneTaa>,
 ) {
     for (screen, parts) in &screens {
         let (Ok(window), Some(graphics)) = (
@@ -237,12 +239,16 @@ pub(crate) fn fit_scene_targets(
         if let Some(material) = materials.get_mut(&parts.material) {
             let _ = material.into_inner();
         }
+        // Its history is of another size, and holds nothing yet.
+        if let Ok(mut taa) = taa.get_mut(parts.camera) {
+            taa.reset = true;
+        }
     }
 }
 
 fn rest_unseen(
     screens: Query<(&ScreenParts, Has<Unseen>)>,
-    mut cameras: Query<(&mut Camera, Option<&mut TemporalAntiAliasing>), With<SceneCamera>>,
+    mut cameras: Query<(&mut Camera, Option<&mut SceneTaa>), With<SceneCamera>>,
 ) {
     for (parts, unseen) in &screens {
         let Ok((mut camera, taa)) = cameras.get_mut(parts.camera) else {
@@ -285,9 +291,15 @@ pub(crate) fn apply_anti_aliasing(
         let mut camera = commands.entity(camera);
         camera.insert(msaa(graphics.anti_aliasing, *support));
         if taa {
-            camera.insert(TemporalAntiAliasing::default());
+            camera.insert((SceneTaa::default(), taa_sharpening()));
         } else {
-            camera.remove::<(TemporalAntiAliasing, TemporalJitter, MipBias, MotionVectorPrepass)>();
+            camera.remove::<(
+                SceneTaa,
+                ContrastAdaptiveSharpening,
+                TemporalJitter,
+                MipBias,
+                MotionVectorPrepass,
+            )>();
         }
         if ssao {
             camera.insert(ambient_occlusion(&graphics));
@@ -327,6 +339,12 @@ fn apply_shadow_quality(
     for camera in &cameras {
         commands.entity(camera).insert(shadow_filtering(quality));
     }
+}
+
+// TAA softens a little, as it blends each pixel with its neighbors' past; this gives back
+// about what it takes, lightly, so edges don't ring.
+fn taa_sharpening() -> ContrastAdaptiveSharpening {
+    ContrastAdaptiveSharpening { enabled: true, sharpening_strength: 0.3, denoise: false }
 }
 
 fn scaled(window: &Window, graphics: &Graphics) -> UVec2 {

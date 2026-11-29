@@ -32,6 +32,7 @@ mod state;
 mod strokes;
 mod suite;
 mod sun;
+mod taa;
 mod thumbnails;
 
 pub use assets::ARMATURE_SOURCE;
@@ -137,6 +138,6 @@ impl Plugin for ScenePlugin {
                 strokes::StrokesPlugin,
                 facing::FacingPlugin,
             ))
-            .add_plugins(live::LivePlugin);
+            .add_plugins((live::LivePlugin, taa::TaaPlugin));
     }
 }
