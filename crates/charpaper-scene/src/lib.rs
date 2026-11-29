@@ -14,6 +14,7 @@ mod fog;
 mod gaze;
 mod hotspots;
 mod lights;
+mod live;
 mod look;
 mod lut;
 mod materials;
@@ -135,6 +136,7 @@ impl Plugin for ScenePlugin {
                 span::SpanPlugin,
                 strokes::StrokesPlugin,
                 facing::FacingPlugin,
-            ));
+            ))
+            .add_plugins(live::LivePlugin);
     }
 }

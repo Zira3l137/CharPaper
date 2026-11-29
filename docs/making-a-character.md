@@ -249,8 +249,8 @@ for every feature.
 
 **Look at it.** Start the app with `run-windowed.bat` and pick your character in the Scene
 tab. If the app was already running during the first export, restart it: a new character
-shows in the list only after a restart. After a change in Blender, export again, then
-switch to another character and back in the app, or restart it.
+shows in the list only after a restart. After a change in Blender, export again: a
+character on show reloads by itself a couple of seconds after the export finishes.
 
 ## Testing your character
 
@@ -265,9 +265,12 @@ switch to another character and back in the app, or restart it.
   had, and they win over your *Starts with* defaults. So a changed default may seem to do
   nothing. To see the character as a new viewer would, close the app and delete
   `state.toml`. For picture settings alone, **Restore defaults** is enough.
-- The app reads a suite when it shows it. After exporting, switch to another character
-  and back, or restart. A brand-new character folder appears in the list only after a
-  restart.
+- **A character on show reloads by itself** when any of its files changes, from an export
+  or by hand: once nothing has changed for two seconds, so an export reloads once, when it's
+  done. It keeps the outfit, animation, camera and environment you had, and the outfit
+  pictures of skins that changed are taken again. Characters no stage shows aren't watched;
+  they're read when shown. One that failed to load is watched too, and loads once fixed.
+  A brand-new character folder appears in the list only after a restart.
 
 ## Recipes
 

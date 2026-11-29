@@ -92,6 +92,21 @@ pub(crate) struct Remembered(pub BTreeMap<String, Picks>);
 #[derive(Component, Default)]
 pub(crate) struct LoadedSuite(Option<String>);
 
+// Reads the stage's suite again, its files having changed: it's left as on a switch, which
+// keeps what the stage had picked, and loaded again a few frames later. By then Bevy has let go
+// of the files' old assets, which it would otherwise hand back for the same paths.
+#[derive(Component)]
+pub(crate) struct Reloading {
+    left: bool,
+    frames: u8,
+}
+
+impl Default for Reloading {
+    fn default() -> Self {
+        Self { left: false, frames: 3 }
+    }
+}
+
 pub(crate) fn discover_suites(config: Res<SceneConfig>, mut available: ResMut<AvailableSuites>) {
     let dir = &config.characters_dir;
     match list_suites(dir) {
@@ -174,6 +189,7 @@ pub(crate) fn switch_suite(
         &mut Remembered,
         &mut EditedLooks,
         &mut SuiteProblems,
+        Option<&mut Reloading>,
     )>,
     mut teardown: Teardown,
 ) {
@@ -187,19 +203,35 @@ pub(crate) fn switch_suite(
         mut remembered,
         mut edited,
         mut problems,
+        reloading,
     ) in &mut stages
     {
-        if loaded.0 == state.suite {
-            continue;
-        }
-
-        if let Some(old) = active {
-            remembered.0.entry(old.folder()).or_default().merge(picks_of(&state, orbit));
-            if let Some(look) = look {
-                edited.keep(old, look);
+        let mut leave = |commands: &mut Commands, teardown: &mut Teardown| {
+            if let Some(old) = active {
+                remembered.0.entry(old.folder()).or_default().merge(picks_of(&state, orbit));
+                if let Some(look) = look {
+                    edited.keep(old, look);
+                }
+                teardown.run(commands, stage);
+                info!("left suite {:?}", old.name);
             }
-            teardown.run(&mut commands, stage);
-            info!("left suite {:?}", old.name);
+        };
+        if let Some(mut reloading) = reloading {
+            if !reloading.left {
+                leave(&mut commands, &mut teardown);
+                loaded.0 = None;
+                reloading.left = true;
+                continue;
+            }
+            if reloading.frames > 0 {
+                reloading.frames -= 1;
+                continue;
+            }
+            commands.entity(stage).remove::<Reloading>();
+        } else if loaded.0 == state.suite {
+            continue;
+        } else {
+            leave(&mut commands, &mut teardown);
         }
         *state = CharacterState { suite: state.suite.clone(), ..default() };
         loaded.0 = state.suite.clone();

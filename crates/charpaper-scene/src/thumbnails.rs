@@ -40,9 +40,11 @@ use bevy::render::render_resource::TextureUsages;
 use bevy::world_serialization::WorldInstanceReady;
 
 use charpaper_suite::Suite;
+use charpaper_suite::THUMBNAILS_DIR;
 
 use crate::assets::load_gltf_in;
 use crate::config::SceneConfig;
+use crate::live::SuiteChanged;
 use crate::suite::ActiveSuite;
 use crate::suite::AvailableSuites;
 
@@ -59,7 +61,6 @@ const STUDIO_LAYER: usize = 63;
 const SETTLE: Duration = Duration::from_millis(500);
 const QUIET: Duration = Duration::from_millis(250);
 const GIVE_UP: Duration = Duration::from_secs(20);
-const FOLDER: &str = "thumbnails";
 // The close-up's name in the folder. No outfit is likely to be called that.
 const CLOSE_UP: &str = "#character";
 // How much of the character's height a close-up shows, down from the top of its head: the
@@ -79,7 +80,14 @@ impl Plugin for ThumbnailsPlugin {
             .add_observer(mark_ready)
             .add_systems(
                 Update,
-                (find_close_ups.run_if(resource_changed::<AvailableSuites>), find_outfits, shoot)
+                (
+                    forget_changed,
+                    find_close_ups.run_if(
+                        resource_changed::<AvailableSuites>.or_eager(on_message::<SuiteChanged>),
+                    ),
+                    find_outfits,
+                    shoot,
+                )
                     .chain(),
             );
         if let Some(render_app) = app.get_sub_app_mut(RenderApp) {
@@ -210,6 +218,14 @@ fn mark_ready(
 ) {
     if outfits.contains(ready.entity) {
         commands.entity(ready.entity).insert(OutfitReady);
+    }
+}
+
+// A suite whose files changed has its pictures looked up again, as on the run's first showing:
+// an outfit whose file changed is taken again, and the rest are read back.
+fn forget_changed(mut changed: MessageReader<SuiteChanged>, mut studio: ResMut<Studio>) {
+    for SuiteChanged(root) in changed.read() {
+        studio.known.retain(|(suite, _)| suite != root);
     }
 }
 
@@ -595,7 +611,7 @@ fn cache_path(job: &Job) -> PathBuf {
     if let Kind::CloseUp { head, .. } = &job.kind {
         hash.write(head.as_deref().unwrap_or_default().as_bytes());
     }
-    job.suite.join(FOLDER).join(format!("{}.{:016x}.rgba", job.name(), hash.0))
+    job.suite.join(THUMBNAILS_DIR).join(format!("{}.{:016x}.rgba", job.name(), hash.0))
 }
 
 // FNV-1a: tiny, and the same on every run and every Rust version, unlike the standard hasher.

@@ -11,6 +11,7 @@ mod grading;
 mod layout;
 mod manifest;
 mod shape_keys;
+mod stamp;
 
 pub use cascades::FIRST_CASCADE;
 pub use cascades::MAX_SHADOW_DISTANCE;
@@ -87,6 +88,8 @@ pub use manifest::Vignette;
 pub use manifest::Wind;
 pub use shape_keys::MeshShapeKeys;
 pub use shape_keys::mesh_shape_keys;
+pub use stamp::THUMBNAILS_DIR;
+pub use stamp::folder_stamp;
 
 // The repository keeps a copy in schemas/suite.schema.json; a test fails when it goes stale.
 pub fn manifest_schema() -> String {
