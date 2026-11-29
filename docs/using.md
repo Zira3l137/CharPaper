@@ -64,9 +64,11 @@ the character's author set it.
 The **Performance** tab opens with the presets, which set everything that trades looks for
 speed at once:
 
-- **Fastest** turns off everything costly (fog, depth of field, ambient occlusion) and the
-  effects (bloom, strokes, vignette, grain, aberration), and draws at half resolution.
-- **Moderate** stays off what's costly, but keeps cheap fog and the film effects.
+- **Fastest** turns off everything costly (fog, depth of field, ambient occlusion, mirrors)
+  and the effects (bloom, strokes, vignette, grain, aberration), and draws at half
+  resolution.
+- **Moderate** stays off what's costly, but keeps cheap fog, the film effects, and mirrors
+  at half their pixels.
 - **Fancy**, the one you start with, puts the picture first and only holds back where the
   cost outgrows what it shows.
 - **Best** sets everything to its most.

@@ -193,8 +193,7 @@ const MODERATE: Tuning = Tuning {
 };
 
 // The look first, holding back only where the cost outgrows what it shows. 4x keeps edges
-// crisp in motion at low frame rates, where TAA trails, though ambient occlusion can't run
-// with it.
+// crisp in motion at low frame rates, where TAA trails.
 const FANCY: Tuning = Tuning {
     render_scale: 100,
     anti_aliasing: AntiAliasing::Msaa4,
@@ -212,7 +211,7 @@ const FANCY: Tuning = Tuning {
     shadow_updates: ShadowUpdates::EveryFrame,
 };
 
-// Everything at its most. TAA, the smoothest, is also what lets ambient occlusion run.
+// Everything at its most. TAA, the smoothest, also blends away ambient occlusion's noise.
 const BEST: Tuning = Tuning {
     render_scale: 100,
     anti_aliasing: AntiAliasing::Taa,

@@ -69,6 +69,15 @@ See also: [Materials and textures](recipes/materials.md)
 | A normal map looks lit from the wrong side | It's a DirectX map (green down): invert its green channel. Or its Image Texture isn't *Non-Color*. |
 | A textured detail is out of place | It has a Mapping node of its own; the app places all of a material's textures like its base color. |
 | A screen stays as bright as ever when the exposure changes | It's unlit, which ignores lights and exposure. That's what unlit is for; use Emission to follow the exposure. |
+| A CharPaper Surface material comes out blank or gray | It was exported with Blender's own glTF export, or the node is inside a node group of yours, or the material is linked from another .blend. Export with the add-on, keep the node in the material, make the material local. |
+| Glass doesn't bend what's behind it | *Refraction* is off, its *Volume* output isn't in the Material Output's *Volume*, *Thickness* is 0, or *Transmission* is 0. Check warns about each. |
+| Glass bends far too much or too little | *Thickness* scales with the object: apply its scale. |
+| A mirror shows plain metal | It's on the character, where mirrors don't reflect, or the material isn't a CharPaper Surface with *Mirror* ticked. |
+| A mirror isn't there, and the wall or nothing shows | The viewer's *Mirrors* is Off. Put a plane with a material of its own just behind the mirror for that case. |
+| A mirror is covered by another surface | Something is in front of it: the plane meant for Mirrors off belongs behind it. |
+| A mirror reflects wrongly, or Check says it isn't flat or is tilted | Its faces must be flat and lie along two of its object's axes: turn the object, not the faces in Edit Mode. |
+| Something disappears in a mirror | It turns to face the camera, so the mirror sees its back: untick its *Backface Culling*. |
+| Hair looks grainy in a mirror | A mirror shows dithered see-through things without anti-aliasing. Make them cutouts. |
 
 ## Reactions and hotspots
 

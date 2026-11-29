@@ -29,12 +29,21 @@ It's a node group inside: Blender draws it as it would those nodes, and the expo
 out in the material while it runs. Inputs a setting makes meaningless hide, unless something
 is plugged into them.
 
+- **Export with the add-on.** Blender's own *File → Export → glTF 2.0* can't read the
+  node, so a material exported that way comes out mostly blank.
+- **Keep it in the material itself**, not inside a node group of your own: the export only
+  lays out the nodes it finds in the material, and Check doesn't see one inside a group.
+- **A material linked from another .blend** can't be laid out, so it exports blank: make it
+  local first (*Object → Relations → Make Local*).
+
 **Converting.** *Material Properties → CharPaper* converts the active material: **Convert to
 CharPaper Surface** replaces a Principled BSDF, or the unlit setup, and the cutout, refraction
 and occlusion nodes around it; it says which inputs it left out because the app doesn't draw
 them. **Convert to Principled BSDF** lays the node's insides out in its place, so the material
-needs no add-on: anyone opening the .blend without it sees a red, empty node otherwise. The
-buttons below do every material of the suite's skins and environments.
+needs no add-on: anyone opening the .blend without it sees a red, empty node otherwise. A
+mirror becomes the plain metal it shows in Blender; converting back doesn't make it a mirror
+again, so tick *Mirror* once more. The buttons below do every material of the suite's skins
+and environments.
 
 ## What comes over
 
@@ -127,8 +136,9 @@ Two kinds:
 - **Glass that bends light:** *Transmission* at 1. On its own it's a thin sheet, a window
   pane: what's behind shows through tinted by *Base Color*, but not bent. For solid glass, a
   bottle or water, that bends what's behind by its *IOR*, turn on the CharPaper Surface's
-  **Refraction**, set *Thickness* to how thick the glass is, in meters, and plug its *Volume*
-  output into the Material Output's *Volume*. *Absorption Color* tints the light the
+  **Refraction**, set *Thickness* to how thick the glass is, and plug its *Volume* output
+  into the Material Output's *Volume*. *Thickness* is in the object's own units, so it
+  scales with the object: apply the scale (*Ctrl+A → Scale*) for it to be in meters. *Absorption Color* tints the light the
   farther it goes inside: it's the color white light has after *Absorption Distance*.
 
   With a Principled BSDF, the same takes a **Volume Absorption** node in the Material
@@ -144,7 +154,8 @@ out of what it bends.
 An environment's mirror shows the room, the character and the sky reflected, live. Tick
 **Mirror** on a CharPaper Surface: the node then takes only *Base Color*, which tints what the
 mirror shows; a texture there adds smudges or a colored glass. In Blender it shows as a
-perfect metal, which EEVEE and Cycles draw as a mirror.
+perfect metal, which Cycles draws as a mirror, and EEVEE too with *Render Properties →
+Raytracing* ticked; without it EEVEE reflects only the sky.
 
 - **A flat mesh**, such as a plane, lying along two of its object's axes: turn the object,
   not the faces in Edit Mode. Check says when it isn't. Each mesh with the material is a
@@ -156,10 +167,22 @@ perfect metal, which EEVEE and Cycles draw as a mirror.
   isn't drawn, and whatever is behind it shows: put a second plane there, with a material
   of its own, a dull metal say, a few millimeters behind the mirror so the two don't
   flicker against each other. The mirror never shows that plane, nor anything else behind
-  it. Without one, the wall behind shows through, or nothing.
+  it. Without one, the wall behind shows through, or nothing. A plane in front of the mirror
+  covers it with Mirrors on too.
+- **It may move with its object**, in a clip, but not bend with an armature.
 
-A mirror shows the sky and the lighting as the room has them, but not fog, and it doesn't
-reflect other mirrors. It's always sharp: *Roughness* doesn't blur it.
+What the reflection leaves out:
+
+- **Fog, ambient occlusion and ink strokes.** It shows the sky and the lighting as the room
+  has them.
+- **Other mirrors**, and blur: it's always sharp, whatever the *Roughness*.
+- **Smooth dithering.** Dithered see-through things, hair cards say, look grainy in it, as
+  with anti-aliasing off. Make what will be seen in the mirror a cutout, or Blended.
+- **The far side of what faces the camera.** A sprite or card that
+  [turns to the camera](facing-camera.md) turns to the viewer, so the mirror shows its back:
+  nothing, with *Backface Culling* ticked.
+
+Depth of field blurs a mirror by how far the mirror is, not by how far what it shows is.
 
 ## One side or both
 

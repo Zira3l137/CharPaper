@@ -55,6 +55,8 @@ Not on:
 - **Animation still plays.** A clip that turns the object sets where Damped and Locked Track
   start from, as in Blender; Track To ignores it, as in Blender.
 - **Children turn with it**, so a card under an aimed empty turns too.
+- **In a [mirror](materials.md#mirrors) it shows its back**, since it faces the viewer, not
+  the mirror. Untick *Backface Culling* on it if it should show there.
 - **Small flat things with shadows** cost a little each frame, since their shadows move as
   they turn. Untick *Object Properties → Visibility → Shadow* on sprites that don't need one.
 

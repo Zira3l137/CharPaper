@@ -22,6 +22,9 @@ render.
 - **Big Blended surfaces cost more than solid ones:** what's behind them is drawn first and
   they're blended over it. Dithered ones and cutouts cost about what solid surfaces do. See
   [Materials and textures](recipes/materials.md#transparency).
+- **Each [mirror](recipes/materials.md#mirrors) in sight draws the scene once more**, about
+  as much as another screen. One or two per environment; a small one costs less, since its
+  reflection has only the pixels it covers.
 - **Ship the baked `.ktx2` sky files** so first launch isn't spent making them.
 - **Physics costs very little.** Two dozen chains of five bones take a fraction of a
   millisecond a frame. Physics **High quality** costs more, most when many tails rest

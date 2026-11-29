@@ -280,7 +280,7 @@ the app makes of it.
 | Recipe | What it covers |
 |---|---|
 | [An outfit (skin)](recipes/outfit.md) | Put meshes in a collection, and each object becomes a part the viewer can switch. |
-| [Materials and textures](recipes/materials.md) | What comes over from a Principled BSDF; cutouts, dithered and blended see-through; hair, glass, glow, normal maps, vertex colors. |
+| [Materials and textures](recipes/materials.md) | The CharPaper Surface node, and what comes over from a Principled BSDF; cutouts, dithered and blended see-through; hair, glass that bends light, mirrors, glow, normal maps, vertex colors. |
 | [An animation](recipes/animation.md) | Clips on the timeline, once or held; what a clip moves; slots and other Blender 4.4 traps. |
 | [A facial expression](recipes/expression.md) | Shape key actions the viewer can pick for the face. |
 | [Shape keys that follow the body](recipes/correctives.md) | Correctives: drivers, or keys inside a clip. |
