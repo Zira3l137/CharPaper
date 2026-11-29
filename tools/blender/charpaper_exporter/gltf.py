@@ -1,6 +1,7 @@
 import bpy
 
 from . import image_cache
+from . import surface
 
 # Settings CharPaper depends on. The rest come from the panel's glTF settings.
 LOCKED = {
@@ -70,6 +71,6 @@ def export(filepath, options):
             skipped.append(f"{key}={value}")
         else:
             kwargs[key] = value
-    with image_cache.caching():
+    with image_cache.caching(), surface.expanded():
         bpy.ops.export_scene.gltf(filepath=filepath, **kwargs)
     return skipped

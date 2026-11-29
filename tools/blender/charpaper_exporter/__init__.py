@@ -7,6 +7,7 @@ from . import operators
 from . import paths
 from . import physics
 from . import props
+from . import surface
 from . import ui
 
 bl_info = {
@@ -30,11 +31,13 @@ def register():
     multi.register()
     hotspots.register()
     physics.register()
+    surface.register()
     ui.register()
 
 
 def unregister():
     ui.unregister()
+    surface.unregister()
     physics.unregister()
     hotspots.unregister()
     multi.unregister()
