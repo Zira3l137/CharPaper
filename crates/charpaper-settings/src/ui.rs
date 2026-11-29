@@ -35,6 +35,11 @@ pub struct UiState {
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub folded: BTreeMap<String, bool>,
     pub performance_monitor: bool,
+    // Where the viewer dragged the performance monitor: how far across and down the room it
+    // has on the screen, from 0 to 1, so it stays whole on a screen of any size. None is its
+    // place at the top in the middle.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub performance_monitor_place: Option<[f32; 2]>,
     // The button that brings the panel back hides itself while the pointer is away from it.
     pub hide_reveal_button: bool,
     pub theme: UiTheme,

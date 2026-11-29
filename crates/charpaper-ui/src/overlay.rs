@@ -1,6 +1,8 @@
+use bevy::camera::NormalizedRenderTarget;
 use bevy::prelude::*;
 use bevy::text::Justify;
 use bevy::text::LineBreak;
+use bevy::ui::ComputedUiRenderTargetInfo;
 use charpaper_monitor::AdapterKind;
 use charpaper_monitor::Amount;
 use charpaper_monitor::Gpu;
@@ -17,14 +19,19 @@ use crate::locale::Locale;
 use crate::theme::*;
 use crate::widgets::*;
 
-// The performance monitor's readings at the top of every screen, switched on from the Render
-// tab. Measuring starts and stops with it.
+// The performance monitor's readings on every screen, switched on from the Render tab.
+// Measuring starts and stops with it. Dragged, it moves on every screen; right-clicked, it
+// goes back to the top.
 pub(crate) struct OverlayPlugin;
 
 impl Plugin for OverlayPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(PreUpdate, spawn_overlays.after(ScreenSync))
             .add_observer(despawn_overlay)
+            .add_observer(grab)
+            .add_observer(drag)
+            .add_observer(release)
+            .add_observer(reset)
             .add_systems(
                 Update,
                 (
@@ -35,6 +42,7 @@ impl Plugin for OverlayPlugin {
                             .or_eager(resource_changed::<Locale>)
                             .or_eager(new_overlay),
                     ),
+                    place_overlays,
                 ),
             );
     }
@@ -43,6 +51,11 @@ impl Plugin for OverlayPlugin {
 #[derive(Component)]
 struct Overlay {
     screen: Entity,
+    // Where a drag started, in physical pixels from the screen's top left.
+    grabbed: Option<Vec2>,
+    // The place it's dragged to, kept off UiState until the drag ends: a change there
+    // reaches the whole panel, and the file.
+    dragging: Option<Vec2>,
 }
 
 // The readings sit in three columns of lines: what, how much, and more about it.
@@ -81,8 +94,6 @@ fn despawn_overlay(
     }
 }
 
-// Centered at the top, clear of the panel on the right and of desktop icons, which Windows
-// lines up from the top left.
 fn overlay(screen: Entity, camera: Entity) -> impl Bundle {
     let column = |column, justify, color| {
         (label("", SMALL_SIZE, color), TextLayout::new(justify, LineBreak::NoWrap), column)
@@ -90,33 +101,127 @@ fn overlay(screen: Entity, camera: Entity) -> impl Bundle {
     (
         Node {
             position_type: PositionType::Absolute,
-            top: PANEL_MARGIN,
-            width: Val::Percent(100.0),
-            justify_content: JustifyContent::Center,
+            column_gap: Val::Px(14.0),
+            padding: UiRect::axes(Val::Px(12.0), Val::Px(8.0)),
+            border: UiRect::all(LINE),
+            border_radius: BorderRadius::all(PANEL_RADIUS),
             display: Display::None,
             ..default()
         },
-        Pickable::IGNORE,
+        Fill(PANEL_BG),
+        Stroke(BORDER),
         UiTargetCamera(camera),
-        Overlay { screen },
-        children![(
-            Node {
-                column_gap: Val::Px(14.0),
-                padding: UiRect::axes(Val::Px(12.0), Val::Px(8.0)),
-                border: UiRect::all(LINE),
-                border_radius: BorderRadius::all(PANEL_RADIUS),
-                ..default()
-            },
-            Fill(PANEL_BG),
-            Stroke(BORDER),
-            Pickable::IGNORE,
-            children![
-                column(Column::Labels, Justify::Left, TEXT_LABEL),
-                column(Column::Values, Justify::Right, TEXT),
-                column(Column::Notes, Justify::Left, TEXT_DIM),
-            ],
-        )],
+        Overlay { screen, grabbed: None, dragging: None },
+        children![
+            column(Column::Labels, Justify::Left, TEXT_LABEL),
+            column(Column::Values, Justify::Right, TEXT),
+            column(Column::Notes, Justify::Left, TEXT_DIM),
+        ],
     )
+}
+
+// Its top left, in physical pixels, and the room it has to move in. Without a place, it's
+// centered at the top, clear of the panel at the side and of desktop icons, which Windows
+// lines up from the top left.
+fn spot(
+    place: Option<Vec2>,
+    node: &ComputedNode,
+    target: &ComputedUiRenderTargetInfo,
+) -> (Vec2, Vec2) {
+    let room = (target.physical_size().as_vec2() - node.size()).max(Vec2::ZERO);
+    let at = match place {
+        Some(place) => place * room,
+        None => {
+            Vec2::new(room.x / 2.0, (PANEL_MARGIN_PX / node.inverse_scale_factor()).min(room.y))
+        }
+    };
+    (at, room)
+}
+
+fn place_overlays(
+    ui: Res<UiState>,
+    mut overlays: Query<(&Overlay, &ComputedNode, &ComputedUiRenderTargetInfo, &mut Node)>,
+) {
+    let saved = ui.performance_monitor_place.map(Vec2::from);
+    for (overlay, computed, target, mut node) in &mut overlays {
+        let (at, _) = spot(overlay.dragging.or(saved), computed, target);
+        let at = (at * computed.inverse_scale_factor()).round();
+        let (left, top) = (Val::Px(at.x), Val::Px(at.y));
+        // Written only when it moved, so Bevy doesn't lay it out again every frame.
+        if node.left != left || node.top != top {
+            node.left = left;
+            node.top = top;
+        }
+    }
+}
+
+fn grab(
+    mut event: On<Pointer<DragStart>>,
+    ui: Res<UiState>,
+    mut overlays: Query<(&mut Overlay, &ComputedNode, &ComputedUiRenderTargetInfo)>,
+) {
+    let Ok((mut overlay, computed, target)) = overlays.get_mut(event.entity) else {
+        return;
+    };
+    event.propagate(false);
+    if event.button == PointerButton::Primary {
+        let saved = ui.performance_monitor_place.map(Vec2::from);
+        overlay.grabbed = Some(spot(saved, computed, target).0);
+    }
+}
+
+// The pointer's distance is in the window's logical pixels, the overlay's place in the
+// screen's physical ones.
+fn drag(
+    mut event: On<Pointer<Drag>>,
+    windows: Query<&Window>,
+    mut overlays: Query<(&mut Overlay, &ComputedNode, &ComputedUiRenderTargetInfo)>,
+) {
+    let Ok((mut overlay, computed, target)) = overlays.get_mut(event.entity) else {
+        return;
+    };
+    event.propagate(false);
+    let Some(start) = overlay.grabbed else {
+        return;
+    };
+    let scale = match &event.pointer_location.target {
+        NormalizedRenderTarget::Window(window) => {
+            windows.get(window.entity()).map_or(1.0, Window::scale_factor)
+        }
+        _ => 1.0,
+    };
+    let (_, room) = spot(None, computed, target);
+    let at = (start + event.distance * scale).clamp(Vec2::ZERO, room);
+    let share = |at: f32, room: f32| if room > 0.0 { at / room } else { 0.5 };
+    overlay.dragging = Some(Vec2::new(share(at.x, room.x), share(at.y, room.y)));
+}
+
+fn release(
+    mut event: On<Pointer<DragEnd>>,
+    mut ui: ResMut<UiState>,
+    mut overlays: Query<&mut Overlay>,
+) {
+    let Ok(mut overlay) = overlays.get_mut(event.entity) else {
+        return;
+    };
+    event.propagate(false);
+    overlay.grabbed = None;
+    if let Some(place) = overlay.dragging.take() {
+        ui.performance_monitor_place = Some(place.to_array());
+    }
+}
+
+fn reset(
+    mut event: On<Pointer<Click>>,
+    mut ui: ResMut<UiState>,
+    overlays: Query<(), With<Overlay>>,
+) {
+    if overlays.contains(event.entity) {
+        event.propagate(false);
+        if event.button == PointerButton::Secondary {
+            ui.performance_monitor_place = None;
+        }
+    }
 }
 
 fn switch_monitoring(ui: Res<UiState>, mut monitoring: ResMut<Monitoring>) {

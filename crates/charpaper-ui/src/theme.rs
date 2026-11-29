@@ -89,7 +89,8 @@ pub(crate) const TEXT_LABEL: Swatch = Swatch::TextLabel;
 pub(crate) const DANGER_TEXT: Swatch = Swatch::DangerText;
 
 pub(crate) const PANEL_WIDTH: Val = Val::Px(380.0);
-pub(crate) const PANEL_MARGIN: Val = Val::Px(16.0);
+pub(crate) const PANEL_MARGIN_PX: f32 = 16.0;
+pub(crate) const PANEL_MARGIN: Val = Val::Px(PANEL_MARGIN_PX);
 pub(crate) const PANEL_RADIUS: Val = Val::Px(16.0);
 pub(crate) const CARD_RADIUS: Val = Val::Px(12.0);
 pub(crate) const RADIUS: Val = Val::Px(8.0);
