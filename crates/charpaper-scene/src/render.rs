@@ -10,7 +10,6 @@ use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::light::DirectionalLightShadowMap;
 use bevy::light::PointLightShadowMap;
 use bevy::light::ShadowFilteringMethod;
-use bevy::pbr::ScreenSpaceAmbientOcclusion;
 use bevy::prelude::*;
 use bevy::render::camera::MipBias;
 use bevy::render::camera::TemporalJitter;
@@ -30,6 +29,7 @@ use charpaper_settings::RenderSettings;
 use charpaper_settings::ShadowQuality;
 
 use crate::SceneSet;
+use crate::ambient_occlusion::SceneAmbientOcclusion;
 use crate::ambient_occlusion::ambient_occlusion;
 use crate::camera::SceneCamera;
 use crate::screens::Screen;
@@ -265,12 +265,10 @@ fn rest_unseen(
     }
 }
 
-// TAA and SSAO can't run with MSAA. Inserting them brings the prepasses and camera jitter they
-// need, but removing them leaves those behind, so they go explicitly, once nothing needs them.
-// Strokes need the depth and normal prepasses too, with or without MSAA.
-// SSAO only darkens light from the sky and its reflections, and is smoothest with TAA, which
-// blends away its noise. Only new cameras, and those of a stage whose graphics changed, are
-// touched.
+// TAA can't run with MSAA. Inserting TAA, ambient occlusion or strokes brings the prepasses and
+// camera jitter they need, but removing them leaves those behind, so they go explicitly, once
+// nothing needs them. Ambient occlusion is smoothest with TAA, which blends away its noise.
+// Only new cameras, and those of a stage whose graphics changed, are touched.
 pub(crate) fn apply_anti_aliasing(
     mut commands: Commands,
     cameras: Query<(Entity, Ref<SceneCamera>)>,
@@ -287,7 +285,7 @@ pub(crate) fn apply_anti_aliasing(
             continue;
         }
         let taa = graphics.anti_aliasing == AntiAliasing::Taa;
-        let ssao = graphics.ambient_occlusion && !graphics.anti_aliasing.is_msaa();
+        let ssao = graphics.ambient_occlusion;
         let mut camera = commands.entity(camera);
         camera.insert(msaa(graphics.anti_aliasing, *support));
         if taa {
@@ -304,7 +302,7 @@ pub(crate) fn apply_anti_aliasing(
         if ssao {
             camera.insert(ambient_occlusion(&graphics));
         } else {
-            camera.remove::<ScreenSpaceAmbientOcclusion>();
+            camera.remove::<SceneAmbientOcclusion>();
         }
         let strokes = graphics.draws_strokes();
         if strokes {

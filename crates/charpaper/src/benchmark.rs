@@ -311,25 +311,23 @@ fn plan(saved: &Setup, fog: bool, shadows: Option<bool>) -> Vec<Row> {
             rows.push(changed(saved, label, |s| s.render.shadow_updates = updates));
         }
     }
-    if !saved.graphics.anti_aliasing.is_msaa() {
-        let on = saved.graphics.ambient_occlusion;
-        let label = if on { "ambient occlusion off" } else { "ambient occlusion on" };
-        rows.push(changed(saved, label, |s| s.graphics.ambient_occlusion = !on));
-        for quality in AmbientOcclusionQuality::ALL {
-            if on && quality == saved.graphics.ambient_occlusion_quality {
-                continue;
-            }
-            let label = match quality {
-                AmbientOcclusionQuality::Low => "ambient occlusion low",
-                AmbientOcclusionQuality::Medium => "ambient occlusion medium",
-                AmbientOcclusionQuality::High => "ambient occlusion high",
-                AmbientOcclusionQuality::Ultra => "ambient occlusion ultra",
-            };
-            rows.push(changed(saved, label, |s| {
-                s.graphics.ambient_occlusion = true;
-                s.graphics.ambient_occlusion_quality = quality;
-            }));
+    let on = saved.graphics.ambient_occlusion;
+    let label = if on { "ambient occlusion off" } else { "ambient occlusion on" };
+    rows.push(changed(saved, label, |s| s.graphics.ambient_occlusion = !on));
+    for quality in AmbientOcclusionQuality::ALL {
+        if on && quality == saved.graphics.ambient_occlusion_quality {
+            continue;
         }
+        let label = match quality {
+            AmbientOcclusionQuality::Low => "ambient occlusion low",
+            AmbientOcclusionQuality::Medium => "ambient occlusion medium",
+            AmbientOcclusionQuality::High => "ambient occlusion high",
+            AmbientOcclusionQuality::Ultra => "ambient occlusion ultra",
+        };
+        rows.push(changed(saved, label, |s| {
+            s.graphics.ambient_occlusion = true;
+            s.graphics.ambient_occlusion_quality = quality;
+        }));
     }
     let strokes = saved.graphics.draws_strokes();
     let label = if strokes { "strokes off" } else { "strokes on" };

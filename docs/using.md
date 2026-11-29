@@ -53,9 +53,8 @@ A row only shows when it has something to offer. No camera row means the charact
 extra cameras; no **Follow cursor** row means its author didn't set gaze up, and no
 **Reactions** row means the character has no hotspots. The **Physics** section shows only
 for a character whose hair or clothes swing, and **Wind** only in an environment with wind.
-Fog shows only in an environment with fog, Depth of field only through a camera that asks
-for it, and Ambient occlusion only with a sky and anti-aliasing other than MSAA, which it
-can't run with. A setting's finer rows hide while it's off.
+Fog shows only in an environment with fog, and Depth of field only through a camera that
+asks for it. A setting's finer rows hide while it's off.
 
 Some sections start folded, and a folded section says at the end of its title how it's
 set, such as whether an effect is on. While you've changed how the character looks, a bar

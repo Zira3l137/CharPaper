@@ -1,6 +1,7 @@
-// Bevy 0.19.1's bevy_pbr/src/ssao/ssao.wgsl, which this replaces (see mod.rs). The only change:
-// the effect radius, a constant there, is the uniform Bevy fills from the camera's
-// constant_object_thickness, and the thickness is derived from it in Bevy's own proportion.
+// Bevy 0.19.1's bevy_pbr/src/ssao/ssao.wgsl (MIT or Apache-2.0). Changed: the effect radius, a
+// constant there, is a uniform, and the thickness is derived from it in Bevy's own proportion;
+// under MSAA the normals are read from each pixel's first sample; and the sky, where nothing
+// is occluded, comes out fully visible, as the picture is multiplied by the result.
 
 // Visibility Bitmask Ambient Occlusion (VBAO)
 // Paper: ttps://ar5iv.labs.arxiv.org/html/2301.11376
@@ -23,7 +24,11 @@
 }
 
 @group(0) @binding(0) var preprocessed_depth: texture_2d<f32>;
+#ifdef MULTISAMPLED
+@group(0) @binding(1) var normals: texture_multisampled_2d<f32>;
+#else
 @group(0) @binding(1) var normals: texture_2d<f32>;
+#endif
 @group(0) @binding(2) var hilbert_index_lut: texture_2d<u32>;
 #ifdef USE_R16FLOAT
 @group(0) @binding(3) var ambient_occlusion: texture_storage_2d<r16float, write>;
@@ -77,8 +82,12 @@ fn calculate_neighboring_depth_differences(pixel_coordinates: vec2<i32>) -> f32 
     return depth_center;
 }
 
-fn load_normal_view_space(uv: vec2<f32>) -> vec3<f32> {
+fn load_normal_view_space(pixel: vec2<i32>, uv: vec2<f32>) -> vec3<f32> {
+#ifdef MULTISAMPLED
+    var world_normal = textureLoad(normals, pixel, 0).xyz;
+#else
     var world_normal = textureSampleLevel(normals, point_clamp_sampler, uv, 0.0).xyz;
+#endif
     world_normal = (world_normal * 2.0) - 1.0;
     let view_from_world = mat3x3<f32>(
         view.view_from_world[0].xyz,
@@ -148,10 +157,14 @@ fn ssao(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let uv = (vec2<f32>(pixel_coordinates) + 0.5) / view.viewport.zw;
 
     var pixel_depth = calculate_neighboring_depth_differences(pixel_coordinates);
+    if pixel_depth == 0.0 {
+        textureStore(ambient_occlusion, pixel_coordinates, vec4<f32>(1.0, 0.0, 0.0, 0.0));
+        return;
+    }
     pixel_depth += 0.00001; // Avoid depth precision issues
 
     let pixel_position = reconstruct_view_space_position(pixel_depth, uv);
-    let pixel_normal = load_normal_view_space(uv);
+    let pixel_normal = load_normal_view_space(pixel_coordinates, uv);
     let view_vec = normalize(-pixel_position);
 
     let noise = load_noise(pixel_coordinates);

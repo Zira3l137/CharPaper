@@ -140,14 +140,6 @@ fn restore_banner() -> impl Bundle {
     )
 }
 
-// Ambient occlusion only darkens the sky's light, and there is none without its maps. Bevy's
-// can't run with MSAA.
-fn occludable(world: &World, graphics: &Graphics) -> bool {
-    let sky_lit =
-        shown_environment(world).is_some_and(|e| e.sky().is_some() || e.reflections().is_some());
-    sky_lit && !graphics.anti_aliasing.is_msaa()
-}
-
 fn msaa_support(world: &World) -> MsaaSupport {
     world.get_resource::<MsaaSupport>().copied().unwrap_or_default()
 }
@@ -731,7 +723,7 @@ fn ambient_occlusion() -> impl Bundle {
                 help: |l| fl!(l, "help-ambient-occlusion"),
                 show: |w, l| {
                     let graphics = w.focused::<Graphics>()?;
-                    Some(switch(l, graphics.ambient_occlusion).when(occludable(w, graphics)))
+                    Some(switch(l, graphics.ambient_occlusion))
                 },
                 change: |w, step| tune(w, |g, _| flip(&mut g.ambient_occlusion, step)),
             }
@@ -742,7 +734,7 @@ fn ambient_occlusion() -> impl Bundle {
                 show: |w, l| {
                     let graphics = w.focused::<Graphics>()?;
                     let current = graphics.ambient_occlusion_softness;
-                    let shown = graphics.ambient_occlusion && occludable(w, graphics);
+                    let shown = graphics.ambient_occlusion;
                     let label = |softness: &AmbientOcclusionSoftness| match softness {
                         AmbientOcclusionSoftness::Sharp => fl!(l, "value-distance-short"),
                         AmbientOcclusionSoftness::Medium => fl!(l, "value-distance-medium"),
@@ -1104,7 +1096,7 @@ fn advanced() -> impl Bundle {
                 show: |w, l| {
                     let graphics = w.focused::<Graphics>()?;
                     let current = graphics.ambient_occlusion_quality;
-                    let shown = graphics.ambient_occlusion && occludable(w, graphics);
+                    let shown = graphics.ambient_occlusion;
                     let label = |quality: &AmbientOcclusionQuality| match quality {
                         AmbientOcclusionQuality::Low => fl!(l, "value-low"),
                         AmbientOcclusionQuality::Medium => fl!(l, "value-medium"),
@@ -1227,7 +1219,7 @@ fn fog_summary(w: &World, l: &FluentLanguageLoader) -> Option<String> {
 
 fn ambient_occlusion_summary(w: &World, l: &FluentLanguageLoader) -> Option<String> {
     let graphics = w.focused::<Graphics>()?;
-    Some(on_off(l, graphics.ambient_occlusion && occludable(w, graphics)))
+    Some(on_off(l, graphics.ambient_occlusion))
 }
 
 fn strokes_summary(w: &World, l: &FluentLanguageLoader) -> Option<String> {
