@@ -49,9 +49,12 @@ const NEAR_MARGIN: f32 = 0.0005;
 // The camera's frustum is built a frame before it draws with it (see aim_mirrors), so it
 // reaches this far past the mirror's edges to keep them covered while the view moves.
 const EDGE_MARGIN: f32 = 0.1;
-// Reflections are resized in steps of this many pixels, so a mirror growing on screen doesn't
-// make a new one every frame.
-const SIZE_STEP: u32 = 64;
+// A resized reflection starts out black, and its first frames on the mirror go into TAA's
+// history, which fades towards them. So the size changes seldom: in powers of two, from
+// SMALLEST, at once when it must grow, and only after SHRINK_AFTER seconds at half or less.
+const SMALLEST: u32 = 64;
+const LARGEST: u32 = 4096;
+const SHRINK_AFTER: f32 = 2.0;
 const FAR: f32 = 1000.0;
 
 pub(crate) type MirrorMaterial = ExtendedMaterial<StandardMaterial, Reflection>;
@@ -97,6 +100,8 @@ struct Mirror {
     image: Handle<Image>,
     material: Handle<MirrorMaterial>,
     camera: Option<Entity>,
+    // Since when the reflection has been twice the size it needs, or more.
+    oversized_since: Option<f32>,
 }
 
 #[derive(Component)]
@@ -129,8 +134,8 @@ fn find_mirrors(
             continue;
         };
         let image = images.add(Image::new_target_texture(
-            SIZE_STEP,
-            SIZE_STEP,
+            SMALLEST,
+            SMALLEST,
             TextureFormat::Rgba16Float,
             None,
         ));
@@ -140,7 +145,7 @@ fn find_mirrors(
         commands.entity(entity).remove::<MeshMaterial3d<StandardMaterial>>().insert((
             MeshMaterial3d(material.clone()),
             NotShadowCaster,
-            Mirror { stage, image, material, camera: None },
+            Mirror { stage, image, material, camera: None, oversized_since: None },
         ));
     }
 }
@@ -201,7 +206,10 @@ type Views<'w, 's> =
 // the camera does draw with this frame: last frame's frustum, from where the camera is now.
 // That frustum is a frame behind the view, hence EDGE_MARGIN.
 fn aim_mirrors(
-    mirrors: Query<(&Mirror, &Aabb, &GlobalTransform, &InheritedVisibility), Without<MirrorCamera>>,
+    mut mirrors: Query<
+        (&mut Mirror, &Aabb, &GlobalTransform, &InheritedVisibility),
+        Without<MirrorCamera>,
+    >,
     mut cameras: Query<
         (&MirrorCamera, &mut Camera, &mut Projection, &mut Transform, &mut GlobalTransform),
         Without<SceneCamera>,
@@ -212,9 +220,10 @@ fn aim_mirrors(
     scene_cameras: Query<(Entity, &Camera), With<SceneCamera>>,
     mut images: ResMut<Assets<Image>>,
     mut materials: ResMut<Assets<MirrorMaterial>>,
+    time: Res<Time<Real>>,
 ) {
     for (of, mut camera, mut projection, mut transform, mut global) in &mut cameras {
-        let Ok((mirror, aabb, placed, visible)) = mirrors.get(of.mirror) else {
+        let Ok((mut mirror, aabb, placed, visible)) = mirrors.get_mut(of.mirror) else {
             continue;
         };
         let Ok((graphics, stage_global)) = stages.get(mirror.stage) else {
@@ -270,17 +279,33 @@ fn aim_mirrors(
             .filter_map(|&e| views.get(e).ok())
             .map(|(view, view_global, _)| plane.size_on(view, view_global))
             .fold(UVec2::ZERO, UVec2::max);
-        let size = stepped(size.as_vec2() * scale);
-        if images.get(&mirror.image).is_some_and(|image| image.size() != size)
+        let needed = stepped(size.as_vec2() * scale);
+        let Some(has) = images.get(&mirror.image).map(Image::size) else {
+            continue;
+        };
+        let now = time.elapsed_secs();
+        let resized = if needed.cmpgt(has).any() {
+            Some(needed.max(has))
+        } else if needed.cmple(has / 2).all() {
+            let since = *mirror.oversized_since.get_or_insert(now);
+            (now - since >= SHRINK_AFTER).then_some(needed)
+        } else {
+            if mirror.oversized_since.is_some() {
+                mirror.oversized_since = None;
+            }
+            None
+        };
+        if let Some(size) = resized
             && let Some(mut image) = images.get_mut(&mirror.image)
         {
             image.resize(Extent3d { width: size.x, height: size.y, depth_or_array_layers: 1 });
+            mirror.oversized_since = None;
         }
     }
 }
 
 fn stepped(size: Vec2) -> UVec2 {
-    let step = |pixels: f32| (pixels / SIZE_STEP as f32).ceil().max(1.0) as u32 * SIZE_STEP;
+    let step = |pixels: f32| (pixels.ceil() as u32).clamp(SMALLEST, LARGEST).next_power_of_two();
     UVec2::new(step(size.x), step(size.y))
 }
 
