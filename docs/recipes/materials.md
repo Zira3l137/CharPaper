@@ -138,8 +138,9 @@ Two kinds:
   bottle or water, that bends what's behind by its *IOR*, turn on the CharPaper Surface's
   **Refraction**, set *Thickness* to how thick the glass is, and plug its *Volume* output
   into the Material Output's *Volume*. *Thickness* is in the object's own units, so it
-  scales with the object: apply the scale (*Ctrl+A → Scale*) for it to be in meters. *Absorption Color* tints the light the
-  farther it goes inside: it's the color white light has after *Absorption Distance*.
+  scales with the object: apply the scale (*Ctrl+A → Scale*) for it to be in meters.
+  *Absorption Color* tints the light the farther it goes inside: it's the color white
+  light has after *Absorption Distance*.
 
   With a Principled BSDF, the same takes a **Volume Absorption** node in the Material
   Output's *Volume* (its *Density* is 1 / the distance) and a node group named **glTF

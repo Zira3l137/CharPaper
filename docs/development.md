@@ -175,6 +175,11 @@ Write them as before; they read the same on GitHub.
   GitHub: the website hides them. A `---` anywhere else in a page stays.
 - **Preview it:** install mdBook (`cargo install mdbook`, or `mdbook.exe` from its releases),
   then `mdbook serve docs --open` from the repository's folder. It reloads as you save.
+- **The Russian docs** are in `docs/ru/`, page for page: the same file names, the same
+  headings in the same order, and a `SUMMARY.md` of their own. A change to an English page
+  belongs in its Russian twin too; say so in the pull request if you can't write it. The
+  website builds them into `docs/ru/`, and the RU and EN buttons in the top bar switch
+  between twins. `mdbook serve docs/ru --open` previews them, without the site's own styles.
 
 ---
 

@@ -2,11 +2,11 @@ name: Website
 
 # Publishes site/ to GitHub Pages whenever it or the docs change on main, and after every
 # release, which starts this workflow when it is done. The docs are built into site/docs/ with
-# mdBook (docs/book.toml). The folder is the website as it is served, apart from
-# the stable download links, which are pointed at the latest release here, and the Blender
-# extensions listing for the latest add-on, written here as blender/index.json: Blender installs
-# an add-on dragged in from the page only from a repository listing it, and offers its updates,
-# each system the zip made for it.
+# mdBook (docs/book.toml), and their Russian twins from docs/ru/ into site/docs/ru/. The folder
+# is the website as it is served, apart from the stable download links, which are pointed at the
+# latest release here, and the Blender extensions listing for the latest add-on, written here as
+# blender/index.json: Blender installs an add-on dragged in from the page only from a repository
+# listing it, and offers its updates, each system the zip made for it.
 
 on:
   push:
@@ -47,6 +47,7 @@ jobs:
           url="https://github.com/rust-lang/mdBook/releases/download/v$MDBOOK/mdbook-v$MDBOOK-x86_64-unknown-linux-gnu.tar.gz"
           curl -sSLf "$url" | tar -xz -C "$RUNNER_TEMP"
           "$RUNNER_TEMP/mdbook" build docs --dest-dir site/docs
+          "$RUNNER_TEMP/mdbook" build docs/ru --dest-dir site/docs/ru
 
       # The stable links name the latest release's files, which carry its version. Without a
       # release yet, they stay on the releases page. Pre-releases are never "latest".

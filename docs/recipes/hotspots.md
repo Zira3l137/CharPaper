@@ -201,8 +201,8 @@ while its environment is shown.
 - **The settings panel blocks them:** clicks on the panel never reach the scene behind it.
 - **Desktop icons don't:** a click on an icon over a hotspot sets the hotspot off too.
   Icons usually line the left edge of the screen, so keep click spots toward the middle.
-- **The viewer can turn reactions off** with **Reactions** under **Cursor** in the Scene
-  tab. That stops every hotspot, still and comes-back ones included.
+- **The viewer can turn reactions off** with **Reactions** under **Cursor** in the
+  Character tab. That stops every hotspot, still and comes-back ones included.
 
 ## What Check warns about
 

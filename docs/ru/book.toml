@@ -1,0 +1,28 @@
+# The Russian docs, page for page the English ones in docs/, built into site/docs/ru/ after
+# them. They use the theme files the English build puts in site/docs/theme/, so a preview of
+# these alone (mdbook serve docs/ru) has mdBook's own look.
+
+[book]
+title = "Документация CharPaper"
+language = "ru"
+src = "."
+
+[build]
+build-dir = "../../target/docs-ru"
+create-missing = false
+
+[output.html]
+default-theme = "navy"
+preferred-dark-theme = "navy"
+site-url = "/CharPaper/docs/ru/"
+git-repository-url = "https://github.com/Zira3l137/CharPaper"
+edit-url-template = "https://github.com/Zira3l137/CharPaper/edit/main/docs/ru/{path}"
+additional-css = ["../theme/charpaper.css"]
+additional-js = ["../theme/charpaper.js"]
+no-section-label = true
+
+[output.html.search]
+limit-results = 40
+
+[output.html.redirect]
+"/README.html" = "index.html"

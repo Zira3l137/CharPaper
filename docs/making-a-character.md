@@ -118,7 +118,7 @@ These save the most trouble.
    [An animation](recipes/animation.md#start-every-action-empty).
 9. **Leave shape key sliders at 0 when you export a skin**, unless that's the face you want
    it to rest with. A slider no clip keys stays in the app where it was in Blender.
-10. **Materials: Principled BSDF with image textures.** Anything built from procedural
+10. **Materials: a CharPaper Surface or a Principled BSDF, with image textures.** Anything built from procedural
     nodes has to be baked to textures first. PNG and JPEG images work; WebP doesn't.
     See-through materials follow their *Render Method*: leave it on Dithered, and TAA or MSAA
     makes it smooth. See [Materials and textures](recipes/materials.md).
@@ -191,7 +191,7 @@ so they follow your theme:
 
 | You see | It means |
 |---|---|
-| 🟥 Red text and tag | **An error.** An export step failed, or a file came out wrong. Fix it and export again. |
+| 🟥 Red text and tag | **An error.** An export step failed, or a file came out wrong, or the export stopped because the app couldn't load what it would write. Fix it and export again. |
 | 🟨 Yellow tag | **A warning.** Something will most likely look wrong in the app. |
 | 🟦 Blue tag, dimmed text | **A tip.** Worth knowing, often harmless. |
 | A row that turns red | Something it needs is missing: an action, a bone, a sound file. |
@@ -199,9 +199,10 @@ so they follow your theme:
 
 Good to know about the add-on:
 
-- **Check only warns.** It never stops an export. Many warnings come with a button that
-  fixes them (**Stop it**, **Unlink it**), and the arrow next to a warning selects what it's
-  about. Export all runs Check first.
+- **Check mostly warns.** Warnings and tips never stop an export; errors do, since the app
+  couldn't load what it would write. Many warnings come with a button that fixes them
+  (**Stop it**, **Unlink it**), and the arrow next to a warning selects what it's about.
+  Export all runs Check first.
 - **Your scene is never changed by an export.** Each file is exported from temporary
   copies, so your NLA tracks, active actions and selection stay as they were.
 - **You don't have to export everything every time.** Skins, environments and cameras have
@@ -247,7 +248,7 @@ for every feature.
 7. **Suite → Starts with:** which skin, clip, environment and camera show first.
 8. Press **Check**, read the Warnings, then press **Export all**.
 
-**Look at it.** Start the app with `run-windowed.bat` and pick your character in the Scene
+**Look at it.** Start the app with `run-windowed.bat` and pick your character in the Character
 tab. If the app was already running during the first export, restart it: a new character
 shows in the list only after a restart. After a change in Blender, export again: a
 character on show reloads by itself a couple of seconds after the export finishes.

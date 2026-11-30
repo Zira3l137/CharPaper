@@ -120,7 +120,7 @@ draws cursor-only chains green instead of blue.
 
 ## Colliders
 
-**Making them. Select bones of the body in Pose Mode and press **+** under Colliders.
+**Making them.** Select bones of the body in Pose Mode and press **+** under Colliders.
 Each gets a capsule from the bone's head to its tail, and its radius is **fitted to the
 mesh**. The add-on looks at every mesh the armature deforms and takes the vertices weighted
 mostly to that bone. It uses the thinnest such mesh, so the body counts and a coat over it

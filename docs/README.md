@@ -2,6 +2,8 @@
 
 # CharPaper docs
 
+[Русская версия](ru/README.md)
+
 Everything about CharPaper, split by who it's for. Each page starts with a list of what's
 on it, so you can jump straight to the part you need.
 
