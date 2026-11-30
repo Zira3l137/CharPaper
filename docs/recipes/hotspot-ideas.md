@@ -1,4 +1,4 @@
-[CharPaper](../../README.md) › [Docs](../README.md) › [Making a character](../making-a-character.md) › [Recipes](../making-a-character.md#recipes)
+[CharPaper](https://github.com/Zira3l137/CharPaper) › [Docs](../README.md) › [Making a character](../making-a-character.md) › [Recipes](../making-a-character.md#recipes)
 
 # Hotspot ideas, step by step
 

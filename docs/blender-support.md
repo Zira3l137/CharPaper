@@ -1,4 +1,4 @@
-[CharPaper](../README.md) › [Docs](README.md)
+[CharPaper](https://github.com/Zira3l137/CharPaper) › [Docs](README.md)
 
 # What comes over from Blender, and what doesn't
 

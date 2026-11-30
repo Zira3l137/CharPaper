@@ -1,0 +1,64 @@
+/* The landing page's fonts and colors over mdBook's navy theme. Fonts come from the site's
+   own folder, so a local preview falls back to the system's. */
+
+@font-face { font-family: "Inter"; src: url(../../fonts/inter.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Space Grotesk"; src: url(../../fonts/space-grotesk.woff2) format("woff2"); font-weight: 300 700; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url(../../fonts/jetbrains-mono.woff2) format("woff2"); font-weight: 100 800; font-display: swap; }
+
+:root {
+    --mono-font: "JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+
+html {
+    font-family: "Inter", system-ui, sans-serif;
+}
+
+h1, h2, h3, h4, .menu-title {
+    font-family: "Space Grotesk", "Inter", system-ui, sans-serif;
+}
+
+.navy {
+    --bg: #0E1015;
+    --fg: #E8EBF2;
+
+    --sidebar-bg: #12141A;
+    --sidebar-fg: #B4BBC8;
+    --sidebar-non-existant: #8A92A3;
+    --sidebar-active: #8CC3F7;
+    --sidebar-spacer: #1F232D;
+    --sidebar-header-border-color: #5AA6F2;
+
+    --icons: #8A92A3;
+    --icons-hover: #F4F6FA;
+
+    --links: #8CC3F7;
+    --inline-code-color: #E8EBF2;
+
+    --theme-popup-bg: #181B23;
+    --theme-popup-border: #262B36;
+    --theme-hover: #1F232D;
+
+    --quote-bg: #181B23;
+    --quote-border: #262B36;
+
+    --table-border-color: #262B36;
+    --table-header-bg: #181B23;
+    --table-alternate-bg: #12141A;
+
+    --searchbar-border-color: #262B36;
+    --searchbar-bg: #181B23;
+    --searchbar-fg: #F4F6FA;
+    --searchbar-shadow-color: transparent;
+    --searchresults-header-fg: #8A92A3;
+    --searchresults-border-color: #262B36;
+    --searchresults-li-bg: #181B23;
+    --search-mark-bg: #5AA6F2;
+}
+
+/* Each page's first line is the path to it, and its last, after a rule, the pages before
+   and after it: GitHub's way around the docs, which the sidebar replaces here. */
+main > p:first-child,
+main > hr:nth-last-child(2),
+main > hr:nth-last-child(2) + p:last-child {
+    display: none;
+}

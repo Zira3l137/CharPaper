@@ -1,4 +1,4 @@
-[CharPaper](../README.md) › [Docs](README.md)
+[CharPaper](https://github.com/Zira3l137/CharPaper) › [Docs](README.md)
 
 # The suite pack (`.chr`)
 
@@ -15,7 +15,7 @@ The pack holds the files exactly as an unpacked suite has them, under the same p
 (`skins/casual.glb`, `environment/room/music/01 - Rain.ogg`). The app reads a pack and an
 unpacked folder the same way, so an unpacked suite still works, for testing or by hand.
 
-The code is in [`crates/charpaper-pack`](../crates/charpaper-pack). The app and the Blender
+The code is in [`crates/charpaper-pack`](https://github.com/Zira3l137/CharPaper/tree/main/crates/charpaper-pack). The app and the Blender
 add-on's Python module both use it, so they can't read a pack differently.
 
 ## At a glance

@@ -1,4 +1,4 @@
-[CharPaper](../README.md) › [Docs](README.md)
+[CharPaper](https://github.com/Zira3l137/CharPaper) › [Docs](README.md)
 
 # Making a character
 
@@ -223,7 +223,7 @@ Good to know about the add-on:
   previous version is saved as `suite.toml.bak`. **Load suite.toml** fills the panel from
   an existing file.
 
-The add-on's own [README](../tools/blender/charpaper_exporter/README.md) has the fine print
+The add-on's own [README](https://github.com/Zira3l137/CharPaper/blob/main/tools/blender/charpaper_exporter/README.md) has the fine print
 for every feature.
 
 ## Your first character, step by step

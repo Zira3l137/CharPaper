@@ -1,4 +1,4 @@
-[CharPaper](../README.md) › Docs
+[CharPaper](https://github.com/Zira3l137/CharPaper) › Docs
 
 # CharPaper docs
 
@@ -53,9 +53,9 @@ For 3D artists working in Blender.
 ## For developers
 
 - **[Translating, building and icons](development.md)**: adding a language to the panel, building from source, how the code is split, and the panel's icons.
-  <br><sub>[Translating the panel](development.md#translating-the-panel) · [Building from source](development.md#building-from-source)</sub>
-- **[The Blender add-on's README](../tools/blender/charpaper_exporter/README.md)**: the fine
+  <br><sub>[Translating the panel](development.md#translating-the-panel) · [Building from source](development.md#building-from-source) · [The docs website](development.md#the-docs-website)</sub>
+- **[The Blender add-on's README](https://github.com/Zira3l137/CharPaper/blob/main/tools/blender/charpaper_exporter/README.md)**: the fine
   print for every export feature.
 - **[The suite pack](chr-format.md)**: `suite.chr`, byte by byte, and how it's replaced
   while the app runs.
-- **[RELEASING.md](../RELEASING.md)**: how versions and nightly builds are made.
+- **[RELEASING.md](https://github.com/Zira3l137/CharPaper/blob/main/RELEASING.md)**: how versions and nightly builds are made.

@@ -1,4 +1,4 @@
-[CharPaper](../README.md) › [Docs](README.md)
+[CharPaper](https://github.com/Zira3l137/CharPaper) › [Docs](README.md)
 
 # suite.toml
 
@@ -13,8 +13,8 @@ schema = 2
 
 Everything else is optional, because the folders already say most of it.
 
-- [`schemas/suite.example.toml`](../schemas/suite.example.toml) shows every section in use.
-- [`schemas/suite.schema.json`](../schemas/suite.schema.json) describes every key. Keep the
+- [`schemas/suite.example.toml`](https://github.com/Zira3l137/CharPaper/blob/main/schemas/suite.example.toml) shows every section in use.
+- [`schemas/suite.schema.json`](https://github.com/Zira3l137/CharPaper/blob/main/schemas/suite.schema.json) describes every key. Keep the
   `#:schema` line at the top of your file and an editor with TOML support (VS Code with
   *Even Better TOML*, for one) completes keys and explains them as you type.
 

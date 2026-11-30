@@ -1,0 +1,28 @@
+# The docs as a website: mdbook build docs, or mdbook serve docs --open to preview.
+# The Website workflow builds it into site/docs/.
+
+[book]
+title = "CharPaper docs"
+language = "en"
+src = "."
+
+[build]
+build-dir = "../target/docs"
+create-missing = false
+
+[output.html]
+default-theme = "navy"
+preferred-dark-theme = "navy"
+site-url = "/CharPaper/docs/"
+git-repository-url = "https://github.com/Zira3l137/CharPaper"
+edit-url-template = "https://github.com/Zira3l137/CharPaper/edit/main/docs/{path}"
+additional-css = ["theme/charpaper.css"]
+additional-js = ["theme/charpaper.js"]
+no-section-label = true
+
+[output.html.search]
+limit-results = 40
+
+# The pages link the docs' front page as README.md, as GitHub shows it.
+[output.html.redirect]
+"/README.html" = "index.html"

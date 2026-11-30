@@ -1,4 +1,4 @@
-[CharPaper](../README.md) › [Docs](README.md)
+[CharPaper](https://github.com/Zira3l137/CharPaper) › [Docs](README.md)
 
 # Translating, building and icons
 
@@ -6,14 +6,14 @@
 
 English is built in. To add a language:
 
-1. Copy [`crates/charpaper-ui/i18n/en-US/charpaper_ui.ftl`](../crates/charpaper-ui/i18n/en-US/charpaper_ui.ftl)
+1. Copy [`crates/charpaper-ui/i18n/en-US/charpaper_ui.ftl`](https://github.com/Zira3l137/CharPaper/blob/main/crates/charpaper-ui/i18n/en-US/charpaper_ui.ftl)
    to `locales\<tag>\charpaper_ui.ftl` next to `charpaper.exe`, where `<tag>` is a
    language tag such as `de-DE`.
 2. Translate the text after each `=`. Leave the names before it as they are.
 3. Restart CharPaper and pick the language in **Settings → Interface**.
 
 A line you leave out shows in English, so a half-done translation works. Russian comes
-with the app. Translations are welcome as pull requests into [`locales/`](../locales).
+with the app. Translations are welcome as pull requests into [`locales/`](https://github.com/Zira3l137/CharPaper/tree/main/locales).
 
 ## Building from source
 
@@ -52,14 +52,14 @@ added beside it:
 | `charpaper-wallpaper` | What any system must provide to be a wallpaper. |
 | `charpaper-windows` | How Windows provides it. |
 
-The Blender add-on is in [`tools/blender/charpaper_exporter`](../tools/blender/charpaper_exporter).
+The Blender add-on is in [`tools/blender/charpaper_exporter`](https://github.com/Zira3l137/CharPaper/tree/main/tools/blender/charpaper_exporter).
 
 ### The add-on's Python module
 
 The add-on packs suites and bakes skies through `charpaper_pack`, a Python module written
-in Rust, in [`crates/charpaper-py`](../crates/charpaper-py), so it runs the app's own code
+in Rust, in [`crates/charpaper-py`](https://github.com/Zira3l137/CharPaper/tree/main/crates/charpaper-py), so it runs the app's own code
 for both. A packed export also writes its model, skin, environment, camera and clip files
-through it, with [`crates/charpaper-gltf`](../crates/charpaper-gltf), which is much faster
+through it, with [`crates/charpaper-gltf`](https://github.com/Zira3l137/CharPaper/tree/main/crates/charpaper-gltf), which is much faster
 than Blender's glTF exporter. It's built as a wheel with [maturin](https://www.maturin.rs),
 1.9.4 or newer:
 
@@ -74,7 +74,7 @@ python -m unittest discover crates/charpaper-py/tests
   ABI from 3.11 up.
 - It builds with the `wheel` profile: the release profile, except that a panic becomes a
   Python exception instead of closing Blender.
-- [`charpaper_pack.pyi`](../crates/charpaper-py/charpaper_pack.pyi) describes everything
+- [`charpaper_pack.pyi`](https://github.com/Zira3l137/CharPaper/blob/main/crates/charpaper-py/charpaper_pack.pyi) describes everything
   the module offers, for editors and for reading.
 - The Build workflow makes and tests a wheel for each platform Blender runs on, Linux's in a
   manylinux_2_28 container so it runs on every glibc Blender does, and
@@ -117,7 +117,7 @@ maturin build -m crates/charpaper-py/Cargo.toml --out dist
 
 A packed export writes the model, skins, environments, cameras and clips with `charpaper_pack`
 instead of Blender's glTF exporter, and they should come out the same.
-[`tools/blender/compare`](../tools/blender/compare) checks that. It builds a test character
+[`tools/blender/compare`](https://github.com/Zira3l137/CharPaper/tree/main/tools/blender/compare) checks that. It builds a test character
 and exports it both ways three times: as it is, with *Deform bones only*, and with every second
 frame. Then it compares every model, skin, environment, camera and clip file between the two,
 vertex by vertex and frame by frame:
@@ -134,13 +134,13 @@ Run it after changing `charpaper-gltf`, `gltf_write.py`, `clips.py`, `isolate.py
 `image_cache.py`, and with each Blender version the add-on supports. It also fails when an
 export leaves data behind in the .blend.
 
-[RELEASING.md](../RELEASING.md) explains how versions and nightly builds are made.
+[RELEASING.md](https://github.com/Zira3l137/CharPaper/blob/main/RELEASING.md) explains how versions and nightly builds are made.
 
 ## The panel's icons
 
 The panel draws its icons from a font of its own,
-[`crates/charpaper-ui/assets/icons.ttf`](../crates/charpaper-ui/assets/icons.ttf), made from the
-SVGs in [`resources/icons`](../resources/icons). To add or change an icon:
+[`crates/charpaper-ui/assets/icons.ttf`](https://github.com/Zira3l137/CharPaper/blob/main/crates/charpaper-ui/assets/icons.ttf), made from the
+SVGs in [`resources/icons`](https://github.com/Zira3l137/CharPaper/tree/main/resources/icons). To add or change an icon:
 
 1. Draw it as lines on a 24×24 grid, 2 units thick, as the others are. Copy one of them for
    the `<svg>` line at the top, which sets that up. `fill="currentColor"` fills a shape too,
@@ -159,6 +159,22 @@ SVGs in [`resources/icons`](../resources/icons). To add or change an icon:
    Rust. Commit both with the SVG.
 
 Show icons at 16 pixels or larger: any smaller and their lines blur.
+
+## The docs website
+
+The pages in `docs/` are also the [docs website](https://zira3l137.github.io/CharPaper/docs/),
+built with [mdBook](https://rust-lang.github.io/mdBook/) whenever `docs/` changes on main.
+Write them as before; they read the same on GitHub.
+
+- **A new page** goes into `docs/SUMMARY.md` too, which is the website's sidebar. A page left
+  out of it isn't on the website.
+- **Images** go in `docs/images/<page>/`, linked as usual.
+- **Links out of `docs/`** are full GitHub addresses: a relative one works on GitHub but not
+  on the website.
+- **The path at the top of a page and the links at its bottom**, after a `---`, are for
+  GitHub: the website hides them. A `---` anywhere else in a page stays.
+- **Preview it:** install mdBook (`cargo install mdbook`, or `mdbook.exe` from its releases),
+  then `mdbook serve docs --open` from the repository's folder. It reloads as you save.
 
 ---
 

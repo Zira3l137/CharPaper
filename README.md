@@ -10,6 +10,8 @@
 <p align="center">
   <a href="https://zira3l137.github.io/CharPaper/"><img alt="Website: zira3l137.github.io/CharPaper"
     src="https://img.shields.io/badge/Website-zira3l137.github.io%2FCharPaper-5AA6F2?style=flat-square&logo=githubpages&logoColor=white"></a>
+  <a href="https://zira3l137.github.io/CharPaper/docs/"><img alt="Docs: searchable"
+    src="https://img.shields.io/badge/Docs-searchable-5AA6F2?style=flat-square&logo=mdbook&logoColor=white"></a>
   <a href="#license"><img alt="License: MIT or Apache-2.0"
     src="https://img.shields.io/badge/License-MIT%20or%20Apache--2.0-5C6475?style=flat-square"></a>
 </p>
@@ -63,6 +65,8 @@ You need Windows 10 or 11 (64-bit) and a processor with AVX2.
 Windows says it protected your PC.
 
 ## Find what you need
+
+The docs are also on [the website](https://zira3l137.github.io/CharPaper/docs/), with search.
 
 | I want to… | Read |
 |---|---|
