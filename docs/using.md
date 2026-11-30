@@ -227,6 +227,11 @@ top of the **Settings** tab says a new version is out, with two rows:
 While it downloads, **New version** shows how far along it is. You can carry on using
 CharPaper meanwhile.
 
+**To look right away**, click **Check** in **Settings → App → Update now**. If a newer
+version is out, it downloads and installs at once, even one you skipped, and even with
+**Check for updates** off. Otherwise the button says **Up to date**, or **Can't reach
+GitHub** when CharPaper couldn't ask.
+
 Installing replaces `charpaper.exe`, `locales`, `schemas`, `run-windowed.bat` and the
 license files. Your characters, `state.toml` and the logs stay as they are. If the new
 version comes with characters of its own, they are added next to yours, never over one
@@ -249,7 +254,7 @@ Some things to know:
   they're kept in a `charpaper-backup-…` folder next to `charpaper.exe`, and
   `charpaper.log` says what happened.
 - **To stop checking**, turn off **Settings → App → Check for updates**. CharPaper then
-  never contacts GitHub. The check only asks which version is the latest, and sends
+  contacts GitHub only when you click **Check**. The check only asks which version is the latest, and sends
   nothing but CharPaper's own version number.
 
 ## When something goes wrong

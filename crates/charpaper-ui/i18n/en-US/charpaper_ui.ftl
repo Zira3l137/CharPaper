@@ -185,6 +185,12 @@ graphics-card-fastest = Fastest
 graphics-card-power-saving = Power-saving
 label-start-at-login = Start with Windows
 label-check-updates = Check for updates
+label-update-now = Update now
+# The Update now button, and how the last look for a newer version went.
+update-check = Check
+update-checking = Checking…
+update-latest = Up to date
+update-check-failed = Can't reach GitHub
 label-update-version = New version
 label-update = Update
 # Heads the banner at the top of the Settings tab while a newer version is on offer.
@@ -402,6 +408,7 @@ help-mode = Wallpaper puts the scene behind the desktop icons, Window in an ordi
 help-graphics-card = Which graphics card draws, on a computer with two. Power-saving uses less battery, often the card built into the processor. CharPaper restarts to switch.
 help-start-at-login = Starts CharPaper whenever you sign in to Windows on this computer.
 help-check-updates = Asks GitHub for a newer version each time CharPaper starts. Nothing is downloaded until you click Install.
+help-update-now = Asks GitHub for a newer version now and, if there is one, downloads it and restarts CharPaper with it, keeping your characters and settings. Works with Check for updates off, and for a version you skipped.
 help-update-version = A newer CharPaper is out. Click it to see what changed since your version.
 help-update = Install downloads it and restarts CharPaper with it, keeping your characters and settings. Skip hides this version.
 help-this-monitor = The stage this monitor shows. Each stage has its own character and settings. Every monitor is in the Settings tab's Display section.

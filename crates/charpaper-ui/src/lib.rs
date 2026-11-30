@@ -17,6 +17,7 @@ use charpaper_settings::StartAtLogin;
 use charpaper_settings::SystemSettings;
 use charpaper_settings::UiState;
 use charpaper_settings::UpdateAction;
+use charpaper_settings::UpdateCheck;
 use charpaper_settings::UpdateStatus;
 
 pub use locale::Locale;
@@ -41,6 +42,7 @@ impl Plugin for SettingsPanelPlugin {
             .init_resource::<StartAtLogin>()
             .init_resource::<GraphicsCards>()
             .init_resource::<UpdateStatus>()
+            .init_resource::<UpdateCheck>()
             .add_message::<UpdateAction>()
             .insert_resource(locale::Locale::load(&self.config))
             .insert_resource(locale::Languages::find(&self.config.locales_dir))

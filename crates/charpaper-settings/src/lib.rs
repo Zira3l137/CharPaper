@@ -68,5 +68,6 @@ pub use ui::UiState;
 pub use ui::UiTheme;
 pub use update::Changelog;
 pub use update::UpdateAction;
+pub use update::UpdateCheck;
 pub use update::UpdateStatus;
 pub use update::VersionNotes;

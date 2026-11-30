@@ -24,6 +24,7 @@ use charpaper_settings::StartAtLogin;
 use charpaper_settings::SystemSettings;
 use charpaper_settings::UiState;
 use charpaper_settings::UpdateAction;
+use charpaper_settings::UpdateCheck;
 use charpaper_settings::UpdateStatus;
 use i18n_embed::fluent::FluentLanguageLoader;
 use i18n_embed_fl::fl;
@@ -220,8 +221,39 @@ fn app_section() -> impl Bundle {
                 },
             }
             .switch(),
+            check_now(),
         ],
     )
+}
+
+// A button that looks for a newer version and installs what it finds, saying how the last look
+// went. Gone while an update downloads: the banner shows that.
+fn check_now() -> impl Bundle {
+    Setting {
+        label: |l| fl!(l, "label-update-now"),
+        help: |l| fl!(l, "help-update-now"),
+        show: |w, l| {
+            let busy = matches!(
+                w.resource::<UpdateStatus>(),
+                UpdateStatus::Downloading { .. } | UpdateStatus::Installing { .. }
+            );
+            let label = match w.resource::<UpdateCheck>() {
+                UpdateCheck::Unavailable => return Some(Shown::Hidden),
+                _ if busy => return Some(Shown::Hidden),
+                UpdateCheck::Ready => fl!(l, "update-check"),
+                UpdateCheck::Checking => fl!(l, "update-checking"),
+                UpdateCheck::Latest => fl!(l, "update-latest"),
+                UpdateCheck::Failed => fl!(l, "update-check-failed"),
+            };
+            Some(Shown::Choice { labels: vec![label], current: None })
+        },
+        change: |w, step| {
+            if let Change::To(0) = step.change {
+                w.write_message(UpdateAction::Check);
+            }
+        },
+    }
+    .segments()
 }
 
 // The banner's two rows are buttons rather than settings: segments with none current, which act

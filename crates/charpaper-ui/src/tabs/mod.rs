@@ -31,6 +31,7 @@ use charpaper_settings::ScreenSettings;
 use charpaper_settings::StartAtLogin;
 use charpaper_settings::SystemSettings;
 use charpaper_settings::UiState;
+use charpaper_settings::UpdateCheck;
 use charpaper_settings::UpdateStatus;
 use charpaper_settings::ViewSettings;
 use charpaper_settings::Volumes;
@@ -78,13 +79,15 @@ pub(crate) fn sources_changed(
     stages: Query<(), (With<Stage>, Or<StageSources>)>,
     settings: (Res<UiState>, Res<RenderSettings>, Res<ScreenSettings>, Res<Volumes>),
     world: (Res<Monitors>, Res<AvailableSuites>, Res<Held>, Res<Locale>),
-    app: (Res<SystemSettings>, Res<StartAtLogin>, Res<UpdateStatus>, Res<PickedMonitor>),
+    app: (Res<SystemSettings>, Res<StartAtLogin>, Res<PickedMonitor>),
+    updates: (Res<UpdateStatus>, Res<UpdateCheck>),
     cards: Res<GraphicsCards>,
     new_rows: Query<(), Added<Row>>,
 ) -> bool {
     let (ui, render, screen, volumes) = settings;
     let (monitors, suites, held, locale) = world;
-    let (system, start_at_login, update, picked_monitor) = app;
+    let (system, start_at_login, picked_monitor) = app;
+    let (update, check) = updates;
     focus.is_changed()
         || focus.0.is_some_and(|stage| stages.contains(stage))
         || ui.is_changed()
@@ -98,6 +101,7 @@ pub(crate) fn sources_changed(
         || system.is_changed()
         || start_at_login.is_changed()
         || update.is_changed()
+        || check.is_changed()
         || picked_monitor.is_changed()
         || cards.is_changed()
         || !new_rows.is_empty()
