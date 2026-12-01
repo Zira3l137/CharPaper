@@ -27,12 +27,14 @@ use crate::icons::icon;
 use crate::panel::Hint;
 use crate::panel::new_panel;
 use crate::row::percent;
-use crate::row::*;
+use crate::row::{
+    Change, FocusedWorld, Scale, Setting, Shown, Step, choice, flip, name, pick, stepped, switch,
+};
 use crate::section::Content;
 use crate::section::Section;
 use crate::section::section;
 use crate::theme::*;
-use crate::widgets::*;
+use crate::widgets::{display, label, translated, translated_button};
 
 const GAZE_STRENGTH: Scale =
     Scale { step: 0.25, min: GazeSettings::WEAKEST, max: GazeSettings::STRONGEST, per_unit: 100.0 };
