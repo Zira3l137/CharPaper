@@ -342,7 +342,7 @@ pub(crate) fn play_expression(
     }
 }
 
-// Runs before Bevy's own animation and gaze, which aims the head from the pose written here.
+// Gaze aims the head from the pose written here.
 pub(crate) fn mix_character(
     mut commands: Commands,
     time: Res<Time>,

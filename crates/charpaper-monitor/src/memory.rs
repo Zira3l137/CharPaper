@@ -76,7 +76,6 @@ pub struct AssetCounts {
     pub images: usize,
     pub meshes: usize,
     pub materials: usize,
-    pub clips: usize,
     pub gltfs: usize,
 }
 
@@ -87,7 +86,6 @@ pub(crate) struct MemorySources<'w, 's> {
     images: Res<'w, Assets<Image>>,
     meshes: Res<'w, Assets<Mesh>>,
     materials: Res<'w, Assets<StandardMaterial>>,
-    clips: Res<'w, Assets<AnimationClip>>,
     gltfs: Res<'w, Assets<Gltf>>,
     history: Local<'s, Growth>,
 }
@@ -129,7 +127,6 @@ impl MemorySources<'_, '_> {
                 images: self.images.len(),
                 meshes: self.meshes.len(),
                 materials: self.materials.len(),
-                clips: self.clips.len(),
                 gltfs: self.gltfs.len(),
             },
         }

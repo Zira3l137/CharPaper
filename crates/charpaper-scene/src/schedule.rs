@@ -1,4 +1,3 @@
-use bevy::app::AnimationSystems;
 use bevy::prelude::*;
 use bevy::transform::TransformSystems;
 
@@ -26,7 +25,6 @@ pub(crate) fn configure(app: &mut App) {
             (
                 PoseSet::Clock,
                 PoseSet::Mix,
-                AnimationSystems,
                 PoseSet::Aim,
                 PoseSet::Face,
                 PoseSet::Physics,
@@ -72,7 +70,7 @@ mod tests {
     }
 
     #[test]
-    fn pose_sets_keep_current_frame_order_with_or_without_bevy_animation() {
+    fn pose_sets_keep_current_frame_order() {
         #[derive(Resource, Default)]
         struct Trace(Vec<&'static str>);
 
@@ -82,53 +80,42 @@ mod tests {
         #[derive(Component)]
         struct Cue;
 
-        for with_bevy_animation in [true, false] {
-            let mut app = App::new();
-            configure(&mut app);
-            app.add_plugins(TransformPlugin).init_resource::<Trace>();
-            let root = app.world_mut().spawn(Transform::from_xyz(10.0, 0.0, 0.0)).id();
-            app.world_mut().spawn((Joint, Transform::default(), ChildOf(root)));
-            app.add_systems(
-                PostUpdate,
-                (
-                    (|mut trace: ResMut<Trace>, joints: Query<&GlobalTransform, With<Joint>>| {
-                        assert_eq!(joints.single().unwrap().translation(), Vec3::X * 11.0);
-                        trace.0.push("correctives");
-                    })
-                    .in_set(PoseSet::Correctives),
-                    (|mut trace: ResMut<Trace>, mut joints: Query<&mut Transform, With<Joint>>| {
-                        joints.single_mut().unwrap().translation.x = 1.0;
-                        trace.0.push("physics");
-                    })
-                    .in_set(PoseSet::Physics),
-                    (|mut trace: ResMut<Trace>| trace.0.push("face")).in_set(PoseSet::Face),
-                    (|mut trace: ResMut<Trace>, cues: Query<(), With<Cue>>| {
-                        assert_eq!(cues.iter().count(), 1);
-                        trace.0.push("aim");
-                    })
-                    .in_set(PoseSet::Aim),
-                    (|mut trace: ResMut<Trace>, mut commands: Commands| {
-                        trace.0.push("mix");
-                        commands.spawn(Cue);
-                    })
-                    .in_set(PoseSet::Mix),
-                    (|mut trace: ResMut<Trace>| trace.0.push("clock")).in_set(PoseSet::Clock),
-                ),
-            );
-            let mut expected = vec!["clock", "mix", "aim", "face", "physics", "correctives"];
-            if with_bevy_animation {
-                app.add_systems(
-                    PostUpdate,
-                    (|mut trace: ResMut<Trace>, cues: Query<(), With<Cue>>| {
-                        assert_eq!(cues.iter().count(), 1);
-                        trace.0.push("bevy animation");
-                    })
-                    .in_set(AnimationSystems),
-                );
-                expected.insert(2, "bevy animation");
-            }
-            app.update();
-            assert_eq!(app.world().resource::<Trace>().0, expected);
-        }
+        let mut app = App::new();
+        configure(&mut app);
+        app.add_plugins(TransformPlugin).init_resource::<Trace>();
+        let root = app.world_mut().spawn(Transform::from_xyz(10.0, 0.0, 0.0)).id();
+        app.world_mut().spawn((Joint, Transform::default(), ChildOf(root)));
+        app.add_systems(
+            PostUpdate,
+            (
+                (|mut trace: ResMut<Trace>, joints: Query<&GlobalTransform, With<Joint>>| {
+                    assert_eq!(joints.single().unwrap().translation(), Vec3::X * 11.0);
+                    trace.0.push("correctives");
+                })
+                .in_set(PoseSet::Correctives),
+                (|mut trace: ResMut<Trace>, mut joints: Query<&mut Transform, With<Joint>>| {
+                    joints.single_mut().unwrap().translation.x = 1.0;
+                    trace.0.push("physics");
+                })
+                .in_set(PoseSet::Physics),
+                (|mut trace: ResMut<Trace>| trace.0.push("face")).in_set(PoseSet::Face),
+                (|mut trace: ResMut<Trace>, cues: Query<(), With<Cue>>| {
+                    assert_eq!(cues.iter().count(), 1);
+                    trace.0.push("aim");
+                })
+                .in_set(PoseSet::Aim),
+                (|mut trace: ResMut<Trace>, mut commands: Commands| {
+                    trace.0.push("mix");
+                    commands.spawn(Cue);
+                })
+                .in_set(PoseSet::Mix),
+                (|mut trace: ResMut<Trace>| trace.0.push("clock")).in_set(PoseSet::Clock),
+            ),
+        );
+        app.update();
+        assert_eq!(
+            app.world().resource::<Trace>().0,
+            ["clock", "mix", "aim", "face", "physics", "correctives"],
+        );
     }
 }

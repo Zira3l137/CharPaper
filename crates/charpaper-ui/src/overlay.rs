@@ -349,14 +349,13 @@ fn memory_rows(m: &Memory, l: &FluentLanguageLoader) -> Vec<Row> {
     let a = m.assets;
     rows.push(row(
         part(fl!(l, "monitor-assets")),
-        (a.images + a.meshes + a.materials + a.clips + a.gltfs).to_string(),
+        (a.images + a.meshes + a.materials + a.gltfs).to_string(),
         fl!(
             l,
-            "monitor-asset-details",
+            "monitor-asset-counts",
             images = a.images.to_string(),
             meshes = a.meshes.to_string(),
             materials = a.materials.to_string(),
-            clips = a.clips.to_string(),
             gltfs = a.gltfs.to_string()
         ),
     ));

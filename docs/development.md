@@ -101,7 +101,6 @@ The pose systems run in `PostUpdate`. `crates/charpaper-scene/src/schedule.rs` d
 |-------|------|
 | Clock | Advance the stage's timeline, shared by the character and its props. |
 | Mix | Blend the character's clips, then write its skin shape keys. Props bind loaded clips, then mix their own poses. Both mixers queue sounds for clip cues crossed this frame. |
-| Bevy animation | Run any systems in Bevy's `AnimationSystems` set. |
 | Aim, face, physics | Apply cursor gaze, then camera-facing constraints, then spring physics. Each reads the pose written by the earlier steps. |
 | Transform propagation | Bevy builds each `GlobalTransform` from the entity's local `Transform` and its ancestors. |
 | Correctives | Shape key drivers read current local and global transforms and write their corrective weights. |
