@@ -156,9 +156,9 @@ fn spawn_panel(commands: &mut Commands, ui: &UiState, screen: Entity, camera: En
                 panel.spawn(stage_bar());
                 panel.spawn(tab_bar());
                 panel.spawn(page(Tab::Character, ui.tab, tabs::character::page()));
-                panel.spawn(page(Tab::Look, ui.tab, tabs::graphics::look_page()));
+                panel.spawn(page(Tab::Look, ui.tab, tabs::look::look_page()));
                 panel.spawn(page(Tab::Sound, ui.tab, tabs::sound::page()));
-                panel.spawn(page(Tab::Performance, ui.tab, tabs::graphics::performance_page()));
+                panel.spawn(page(Tab::Performance, ui.tab, tabs::performance::page()));
                 panel.spawn(page(Tab::Settings, ui.tab, tabs::settings::page()));
                 panel.spawn(footer());
             })

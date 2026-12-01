@@ -5,7 +5,7 @@ use charpaper_settings::Graphics;
 use charpaper_settings::Preset;
 use i18n_embed_fl::fl;
 
-use super::graphics::edit_graphics;
+use super::performance::edit_graphics;
 use crate::locale::Tr;
 use crate::panel::new_panel;
 use crate::section::Content;
