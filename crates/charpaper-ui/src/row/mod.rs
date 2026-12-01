@@ -1,3 +1,4 @@
+mod refresh;
 mod scrub;
 mod wheel;
 mod widgets;
@@ -17,6 +18,8 @@ use crate::panel::new_panel;
 use crate::section::Content;
 use crate::theme::Fill;
 use crate::widgets::*;
+
+pub(crate) use refresh::rows_need_refresh;
 
 use widgets::Choose;
 use widgets::Drawer;
@@ -46,7 +49,7 @@ impl Plugin for RowsPlugin {
             .add_systems(
                 PostUpdate,
                 (
-                    show_rows.run_if(crate::tabs::sources_changed),
+                    show_rows.run_if(rows_need_refresh),
                     draw_rows,
                     draw_switches,
                     show_open_list.run_if(resource_changed::<OpenPicker>.or_eager(new_panel)),
@@ -511,7 +514,7 @@ mod tests {
                 language: Some("en-US".into()),
                 ..default()
             }))
-            .add_systems(PostUpdate, show_rows.run_if(crate::tabs::sources_changed));
+            .add_systems(PostUpdate, show_rows.run_if(rows_need_refresh));
         app
     }
 

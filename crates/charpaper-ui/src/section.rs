@@ -10,6 +10,7 @@ use crate::locale::Locale;
 use crate::locale::Tr;
 use crate::panel::new_panel;
 use crate::row::DrawRows;
+use crate::row::rows_need_refresh;
 use crate::theme::*;
 use crate::widgets::*;
 
@@ -22,7 +23,7 @@ impl Plugin for SectionsPlugin {
     fn build(&self, app: &mut App) {
         app.add_observer(on_click)
             .add_systems(Update, show_folds.run_if(resource_changed::<UiState>.or_eager(new_panel)))
-            .add_systems(Update, show_summaries.run_if(crate::tabs::sources_changed))
+            .add_systems(Update, show_summaries.run_if(rows_need_refresh))
             .add_systems(
                 PostUpdate,
                 fit_sections.after(DrawRows).before(bevy::ui::UiSystems::Prepare),
