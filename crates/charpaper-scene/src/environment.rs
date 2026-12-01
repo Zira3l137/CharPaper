@@ -163,7 +163,6 @@ pub(crate) fn switch_environment(
                 .load_builder()
                 .with_settings(|s: &mut GltfLoaderSettings| {
                     s.load_cameras = false;
-                    s.load_animations = false;
                     s.load_meshes = GPU_ONLY;
                     s.load_materials = GPU_ONLY;
                 })

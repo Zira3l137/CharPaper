@@ -95,6 +95,10 @@ Asset loading can take several frames. Adding a `WorldAssetRoot` requests an ins
 Systems that need its bones or meshes use that readiness signal. Clip binding separately checks
 `Assets<ClipAsset>` each frame and picks up clips as they arrive.
 
+`ClipLoader` reads a clip's JSON and any companion GLB for the `charpaper-anim` mixer.
+Bevy loads the scene assets. Its `morph` feature renders the shape key weights written by
+scene systems.
+
 The pose systems run in `PostUpdate`. `crates/charpaper-scene/src/schedule.rs` declares their order.
 
 | Order | Work |

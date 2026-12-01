@@ -74,8 +74,6 @@ pub(crate) fn choose_camera(
     }
 }
 
-// Loaded as a whole Gltf for its clip: asking for a missing #Animation0 label would fail
-// every static camera.
 pub(crate) fn switch_rig(
     mut commands: Commands,
     assets: Res<AssetServer>,
@@ -99,10 +97,7 @@ pub(crate) fn switch_rig(
             .map(|camera| {
                 let file = assets
                     .load_builder()
-                    .with_settings(|s: &mut GltfLoaderSettings| {
-                        s.load_lights = false;
-                        s.load_animations = false;
-                    })
+                    .with_settings(|s: &mut GltfLoaderSettings| s.load_lights = false)
                     .load(asset_path(suite, &camera.file));
                 (file, camera.clone())
             });

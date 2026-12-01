@@ -47,7 +47,7 @@ pub(crate) fn load_gltf_in(assets: &AssetServer, root: &Path, file: &Path) -> Ha
 
 // Scene 0, not the default scene: Bevy has no label for the default one, and Blender
 // exports the active scene as scene 0. An armature borrowed from a skin skips that skin's
-// meshes, materials and clips, which the skin shows itself when worn.
+// meshes and materials, which the skin shows itself when worn.
 pub(crate) fn load_armature(assets: &AssetServer, suite: &Suite) -> Handle<WorldAsset> {
     let borrowed = suite.model_is_skin;
     let path = asset_path(suite, &suite.model).with_source(ARMATURE_SOURCE);
@@ -59,7 +59,6 @@ pub(crate) fn load_armature(assets: &AssetServer, suite: &Suite) -> Handle<World
             if borrowed {
                 s.load_meshes = RenderAssetUsages::empty();
                 s.load_materials = RenderAssetUsages::empty();
-                s.load_animations = false;
             } else {
                 s.load_meshes = GPU_ONLY;
                 s.load_materials = GPU_ONLY;
