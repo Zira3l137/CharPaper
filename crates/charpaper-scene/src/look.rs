@@ -15,10 +15,11 @@ use bevy::render::view::ColorGradingGlobal;
 use bevy::render::view::ColorGradingSection;
 use charpaper_settings::Allowed;
 use charpaper_settings::Graphics;
+use charpaper_suite::Grading;
 use charpaper_suite::GradingSection;
 use charpaper_suite::Look;
 use charpaper_suite::LookEdits;
-pub use charpaper_suite::ResolvedLook as Resolved;
+use charpaper_suite::ResolvedLook;
 use charpaper_suite::Suite;
 use charpaper_suite::Tonemapping as SuiteTonemapping;
 
@@ -131,7 +132,7 @@ pub(crate) fn sky_turn(degrees: f32) -> Quat {
 // As Blender's Glare node does it: only light past the threshold glows, and the glow is added
 // on top of the image. Bevy's own default instead fades the whole image towards a blurred copy
 // of itself, which at full strength is nothing but the blur.
-fn bloom(resolved: &Resolved) -> Bloom {
+fn bloom(resolved: &ResolvedLook) -> Bloom {
     Bloom {
         intensity: resolved.bloom,
         prefilter: BloomPrefilter {
@@ -175,8 +176,10 @@ pub(crate) fn apply_look(
     tree: LightTree,
     mut lights: LookedLights,
 ) {
+    let defaults = Look::default();
     for (stage, look, shown, suite, graphics) in &stages {
-        let look = look.map(|l| l.0.clone()).unwrap_or_default();
+        let look = look.map_or(&defaults, |look| &look.0);
+        let resolved = ResolvedLook::new(look, shown.name.as_deref());
         let allowed = graphics.map_or(Allowed::ALL, |g| g.allowed);
         let mine: Vec<Entity> = cameras
             .iter()
@@ -187,7 +190,14 @@ pub(crate) fn apply_look(
             .map(|e| e.settings.no_shadows.as_slice())
             .unwrap_or_default();
         let lit = (unshadowed, &tree, &mut lights);
-        apply_stage_look(&mut commands, (&look, allowed), shown, &mine, &mut cameras, lit);
+        apply_stage_look(
+            &mut commands,
+            (&resolved, &look.post.grading, allowed),
+            shown.root,
+            &mine,
+            &mut cameras,
+            lit,
+        );
     }
 }
 
@@ -200,14 +210,12 @@ pub(crate) struct LightTree<'w, 's> {
 
 fn apply_stage_look(
     commands: &mut Commands,
-    (look, allowed): (&Look, Allowed),
-    shown: &ShownEnvironment,
+    (resolved, grading, allowed): (&ResolvedLook, &Grading, Allowed),
+    environment_root: Option<Entity>,
     mine: &[Entity],
     cameras: &mut LookedCameras,
     (unshadowed, tree, lights): (&[String], &LightTree, &mut LookedLights),
 ) {
-    let resolved = Resolved::new(look, shown.name.as_deref());
-
     for &camera in mine {
         let Ok((entity, sky, environment_light)) = cameras.get_mut(camera) else {
             continue;
@@ -216,7 +224,7 @@ fn apply_stage_look(
         let ev100 = Exposure::EV100_BLENDER - resolved.exposure;
         commands.entity(entity).insert((to_bevy(resolved.tonemapping), Exposure { ev100 }));
         if allowed.bloom && resolved.bloom > 0.0 {
-            commands.entity(entity).insert(bloom(&resolved));
+            commands.entity(entity).insert(bloom(resolved));
         } else {
             commands.entity(entity).remove::<Bloom>();
         }
@@ -226,21 +234,20 @@ fn apply_stage_look(
         } else {
             commands.entity(entity).remove::<ChromaticAberration>();
         }
-        let vignette = &look.post.vignette;
-        if allowed.vignette && vignette.intensity() > 0.0 {
-            let [r, g, b] = vignette.color();
+        if allowed.vignette && resolved.vignette > 0.0 {
+            let [r, g, b] = resolved.vignette_color;
             commands.entity(entity).insert(effect_stack::Vignette {
-                intensity: vignette.intensity(),
-                radius: vignette.size(),
-                smoothness: vignette.falloff(),
-                roundness: vignette.roundness(),
+                intensity: resolved.vignette,
+                radius: resolved.vignette_size,
+                smoothness: resolved.vignette_falloff,
+                roundness: resolved.vignette_roundness,
                 color: Color::srgb(r, g, b),
                 ..default()
             });
         } else {
             commands.entity(entity).remove::<effect_stack::Vignette>();
         }
-        commands.entity(entity).insert(color_grading(look));
+        commands.entity(entity).insert(color_grading(grading, resolved));
         let rotation = sky_turn(resolved.sky_rotation_deg);
         // At Blender's exposure, a panorama texel of 1 shows as 1, as Blender shows it.
         let luminance = resolved.sky_strength / Exposure::BLENDER.exposure();
@@ -257,7 +264,7 @@ fn apply_stage_look(
 
     // glTF can't say whether a light casts shadows. The look decides for all of them, and
     // suite.toml can leave some out, as Blender's per-light Shadow does.
-    let Some(root) = shown.root else {
+    let Some(root) = environment_root else {
         return;
     };
     for entity in tree.children.iter_descendants(root) {
@@ -289,11 +296,10 @@ fn apply_stage_look(
 // middle gray in place. Bevy's grading ends in (in · gain + lift)^(1 / gamma), and that curve
 // on top of it folds into the same three numbers: gain and lift times g^((1 − c) · gamma / c),
 // and gamma over c.
-fn color_grading(look: &Look) -> ColorGrading {
-    let grading = &look.post.grading;
+fn color_grading(grading: &Grading, resolved: &ResolvedLook) -> ColorGrading {
     let [temperature, tint] = grading.white_balance();
     let [start, end] = grading.midtones_range();
-    let contrast = grading.contrast().max(0.01);
+    let contrast = resolved.contrast.max(0.01);
     let section = |section: &GradingSection| {
         let scale = MIDDLE_GRAY.powf((1.0 - contrast) * section.gamma() / contrast);
         ColorGradingSection {
@@ -309,7 +315,7 @@ fn color_grading(look: &Look) -> ColorGrading {
             temperature,
             tint,
             hue: grading.hue_deg().to_radians(),
-            post_saturation: grading.saturation(),
+            post_saturation: resolved.saturation,
             midtones_range: start..end,
             ..default()
         },

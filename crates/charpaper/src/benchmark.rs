@@ -14,7 +14,6 @@ use charpaper_scene::CharacterClips;
 use charpaper_scene::CharacterState;
 use charpaper_scene::Focused;
 use charpaper_scene::FocusedMut;
-use charpaper_scene::Resolved;
 use charpaper_settings::AmbientOcclusionQuality;
 use charpaper_settings::AntiAliasing;
 use charpaper_settings::DepthOfFieldQuality;
@@ -28,6 +27,7 @@ use charpaper_settings::RenderSettings;
 use charpaper_settings::ShadowQuality;
 use charpaper_settings::ShadowUpdates;
 use charpaper_suite::Look;
+use charpaper_suite::ResolvedLook;
 
 use crate::wallpaper::Paused;
 
@@ -198,7 +198,7 @@ fn run(
 
 fn start(bench: &mut Benchmark, saved: &Setup, look: Look, scene: &Shown) {
     let environment = scene.state.get().and_then(|state| state.environment.clone());
-    let shadows = Resolved::new(&look, environment.as_deref()).shadows;
+    let shadows = ResolvedLook::new(&look, environment.as_deref()).shadows;
     let lit = !scene.lights.is_empty();
     bench.rows = plan(saved, !scene.fog.is_empty(), lit.then_some(shadows));
     bench.look = look;

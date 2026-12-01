@@ -15,11 +15,11 @@ use bevy::prelude::*;
 use bevy::render::render_resource::TextureDataOrder;
 use bevy::render::render_resource::TextureFormat;
 use bevy::transform::TransformSystems;
+use charpaper_suite::ResolvedLook;
 
 use crate::environment::ShownEnvironment;
 use crate::look::ActiveLook;
 use crate::look::LightTree;
-use crate::look::Resolved;
 use crate::look::sky_turn;
 use crate::sky::SceneSky;
 use crate::stage::StageOf;
@@ -111,7 +111,7 @@ fn follow_sky_sun(
         };
         let name = shown.name.as_deref();
         let follows = look
-            .map_or_else(Resolved::default, |look| Resolved::new(&look.0, name))
+            .map_or_else(ResolvedLook::default, |look| ResolvedLook::new(&look.0, name))
             .sun_follows_sky;
         let sky = skies.iter().find(|&(camera, _)| stage_of.get(camera) == Some(stage));
         // Nothing until the sky is searched, so the sun doesn't jump once it's found.
@@ -120,7 +120,7 @@ fn follow_sky_sun(
                 Some(sun) => Aim::Towards(sky.rotation * sun),
                 None => {
                     let authored = suite.map_or(Quat::IDENTITY, |suite| {
-                        sky_turn(Resolved::new(&suite.look(), name).sky_rotation_deg)
+                        sky_turn(ResolvedLook::new(&suite.look(), name).sky_rotation_deg)
                     });
                     Aim::Turned(sky.rotation * authored.inverse())
                 }

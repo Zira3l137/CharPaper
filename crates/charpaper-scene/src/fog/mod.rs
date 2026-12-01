@@ -15,6 +15,7 @@ use bevy::prelude::*;
 use bevy::world_serialization::WorldInstanceReady;
 use charpaper_settings::Graphics;
 use charpaper_suite::Medium;
+use charpaper_suite::ResolvedLook;
 
 use crate::SceneSet;
 use crate::camera::SceneCamera;
@@ -25,7 +26,6 @@ use crate::environment::shown_environment;
 use crate::fog::pass::DensityNoise;
 use crate::fog::pass::SceneFog;
 use crate::look::ActiveLook;
-use crate::look::Resolved;
 use crate::look::look_needs_applying;
 use crate::stage::StageOf;
 use crate::suite::ActiveSuite;
@@ -156,8 +156,11 @@ fn light_fog(
         let Some(root) = shown.root else {
             continue;
         };
-        let look = look.map(|l| l.0.clone()).unwrap_or_default();
-        let shadows = Resolved::new(&look, shown.name.as_deref()).shadows;
+        let shadows = look
+            .map_or_else(ResolvedLook::default, |look| {
+                ResolvedLook::new(&look.0, shown.name.as_deref())
+            })
+            .shadows;
         let settings = shown_environment(suite, shown).map(|e| &e.settings);
         let skipped = settings.map(|s| s.no_volume_scatter.as_slice()).unwrap_or_default();
         let unshadowed = settings.map(|s| s.no_shadows.as_slice()).unwrap_or_default();
