@@ -83,6 +83,34 @@ added beside it:
 
 The Blender add-on is in [`tools/blender/charpaper_exporter`](https://github.com/Zira3l137/CharPaper/tree/main/tools/blender/charpaper_exporter).
 
+### Scene and pose scheduling
+
+A stage has its own suite, character, environment and camera. In Bevy's `Update` schedule,
+`SceneSet::Switch` swaps the active suite, `Fill` applies the initial picks and resets the
+stage timeline, and `Run` applies current picks and binds loaded assets. Bevy applies queued
+`Commands` at the ordering boundaries so downstream systems can see new entities and components.
+
+Asset loading can take several frames. Adding a `WorldAssetRoot` requests an instance. Bevy's
+`SpawnScene` schedule runs after `Update` and sends `WorldInstanceReady` when the instance exists.
+Systems that need its bones or meshes use that readiness signal. Clip binding separately checks
+`Assets<ClipAsset>` each frame and picks up clips as they arrive.
+
+The pose systems run in `PostUpdate`.
+
+| Order | Work |
+|-------|------|
+| Clock | Advance the stage's timeline, shared by the character and its props. |
+| Mix | Blend the character's clips, then write its skin shape keys. Props bind loaded clips, then mix their own poses. Both mixers queue sounds for clip cues crossed this frame. |
+| Bevy animation | Run any systems in Bevy's `AnimationSystems` set. |
+| Aim, face, physics | Apply cursor gaze, then camera-facing constraints, then spring physics. Each reads the pose written by the earlier steps. |
+| Transform propagation | Bevy builds each `GlobalTransform` from the entity's local `Transform` and its ancestors. |
+| Correctives | Shape key drivers read current local and global transforms and write their corrective weights. |
+
+The character and prop mixer chains share a phase. Bevy schedules them according to their data
+access. Camera following runs after transform propagation, and mirrors and shadow cascades use
+the camera pose it writes. Look and fog updates follow the environment's scene-root setup. Work
+that needs the environment's spawned meshes still waits for `WorldInstanceReady`.
+
 ### The add-on's Python module
 
 The add-on packs suites and bakes skies through `charpaper_pack`, a Python module written
