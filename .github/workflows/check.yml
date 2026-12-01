@@ -1,0 +1,52 @@
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  core:
+    name: Core (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - name: Check formatting
+        run: cargo fmt --all --check
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Lint and test the Bevy-free crates
+        shell: bash
+        run: |
+          charpaper_core_packages=(
+            -p charpaper-anim
+            -p charpaper-bake
+            -p charpaper-drivers
+            -p charpaper-gaze
+            -p charpaper-gltf
+            -p charpaper-pack
+            -p charpaper-suite
+            -p charpaper-tray
+            -p charpaper-update
+            -p charpaper-wallpaper
+          )
+          cargo clippy --locked --all-targets "${charpaper_core_packages[@]}" -- -D warnings
+          cargo test --locked --no-fail-fast "${charpaper_core_packages[@]}"
