@@ -160,10 +160,8 @@ fn save_settled(
 mod tests {
     use std::fs;
 
-    use bevy::window::ExitCondition;
-    use charpaper_settings::StageSeeds;
-
     use super::*;
+    use bevy::window::ExitCondition;
 
     struct Fixture(PathBuf);
 
@@ -273,19 +271,13 @@ mod tests {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         let loaded = charpaper_settings::load(&path);
         let mut app = App::new();
+        loaded.state.clone().install(&mut app);
         app.add_plugins(WindowPlugin {
             primary_window: None,
             exit_condition: ExitCondition::OnAllClosed,
             ..default()
         })
         .init_resource::<Time<Real>>()
-        .init_resource::<StageSeeds>()
-        .init_resource::<SystemSettings>()
-        .init_resource::<UiState>()
-        .init_resource::<RenderSettings>()
-        .init_resource::<ScreenSettings>()
-        .init_resource::<Volumes>()
-        .init_resource::<Hearing>()
         .add_plugins(StatePlugin { path: path.clone(), loaded });
         app.world_mut().resource_mut::<Volumes>().muted = true;
         app.update();

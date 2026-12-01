@@ -91,30 +91,23 @@ pub fn run(mut config: AppConfig) -> Result<()> {
                 .set(WindowPlugin { primary_window: Some(window(&config.window)), ..default() })
                 .set(logging::plugin(config.log))
                 .set(renderer(state.system.graphics_card)),
-        )
-        // The plugins below start from defaults wherever these aren't inserted first.
-        .insert_resource(state.system)
-        .insert_resource(state.ui)
-        .insert_resource(state.render)
-        .insert_resource(state.screen)
-        .insert_resource(state.audio)
-        .insert_resource(state.hearing)
-        .insert_resource(state.stages)
-        .add_plugins((
-            SoundPlugin,
-            MonitorPlugin,
-            WallpaperPlugin {
-                config: config.wallpaper.clone(),
-                backend: config.backend.clone(),
-                after_crash: config.after_crash,
-            },
-            ScenePlugin { config: config.scene.clone() },
-            SettingsPanelPlugin { config: config.ui.clone() },
-            PacingPlugin,
-            LoginPlugin { exe: exe.clone() },
-            OpenPlugin { characters_dir: config.scene.characters_dir.clone() },
-            GpuPlugin,
-        ));
+        );
+    state.install(&mut app);
+    app.add_plugins((
+        SoundPlugin,
+        MonitorPlugin,
+        WallpaperPlugin {
+            config: config.wallpaper.clone(),
+            backend: config.backend.clone(),
+            after_crash: config.after_crash,
+        },
+        ScenePlugin { config: config.scene.clone() },
+        SettingsPanelPlugin { config: config.ui.clone() },
+        PacingPlugin,
+        LoginPlugin { exe: exe.clone() },
+        OpenPlugin { characters_dir: config.scene.characters_dir.clone() },
+        GpuPlugin,
+    ));
     if let Some(err) = log_problem {
         warn!("cannot write {}: {err}", exe_dir.join(logging::LOG_FILE).display());
     }

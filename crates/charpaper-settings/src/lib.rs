@@ -6,6 +6,7 @@ mod audio;
 mod file;
 mod quality;
 mod render;
+mod resources;
 mod screen;
 mod stage;
 mod system;
