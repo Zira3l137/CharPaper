@@ -157,8 +157,25 @@
     },
     "BackgroundBlur": {
       "description": "How blurred the sky looks behind the scene, from 0 to 1.",
-      "type": "number",
-      "format": "float"
+      "anyOf": [
+        {
+          "type": "number",
+          "format": "float"
+        },
+        {
+          "description": "A name used by older suites. Use a number for new suites.",
+          "$ref": "#/$defs/BackgroundBlurStep"
+        }
+      ]
+    },
+    "BackgroundBlurStep": {
+      "type": "string",
+      "enum": [
+        "off",
+        "low",
+        "medium",
+        "high"
+      ]
     },
     "Camera": {
       "description": "Which camera the app starts with, and where the built-in orbit camera\nstarts. The user can switch cameras, and orbit and zoom the orbit camera.",

@@ -993,33 +993,34 @@ pub(crate) fn legacy_strength(brightness: f32) -> f32 {
 /// How blurred the sky looks behind the scene, from 0 to 1.
 #[derive(Serialize, JsonSchema, Debug, Clone, Copy, PartialEq, Default)]
 #[serde(transparent)]
+#[schemars(with = "BackgroundBlurInput")]
 pub struct BackgroundBlur(pub f32);
 
-// Older suites name one of four steps. Each reads as the amount that blurs as much.
+#[derive(Deserialize, JsonSchema)]
+#[serde(untagged)]
+enum BackgroundBlurInput {
+    Amount(f32),
+    /// A name used by older suites. Use a number for new suites.
+    Step(BackgroundBlurStep),
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+enum BackgroundBlurStep {
+    Off,
+    Low,
+    Medium,
+    High,
+}
+
 impl<'de> Deserialize<'de> for BackgroundBlur {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        #[derive(Deserialize)]
-        #[serde(untagged)]
-        enum Saved {
-            Amount(f32),
-            Step(Step),
-        }
-
-        #[derive(Deserialize)]
-        #[serde(rename_all = "snake_case")]
-        enum Step {
-            Off,
-            Low,
-            Medium,
-            High,
-        }
-
-        Ok(BackgroundBlur(match Saved::deserialize(deserializer)? {
-            Saved::Amount(amount) => amount.clamp(0.0, 1.0),
-            Saved::Step(Step::Off) => 0.0,
-            Saved::Step(Step::Low) => 0.71,
-            Saved::Step(Step::Medium) => 0.87,
-            Saved::Step(Step::High) => 1.0,
+        Ok(Self(match BackgroundBlurInput::deserialize(deserializer)? {
+            BackgroundBlurInput::Amount(amount) => amount.clamp(0.0, 1.0),
+            BackgroundBlurInput::Step(BackgroundBlurStep::Off) => 0.0,
+            BackgroundBlurInput::Step(BackgroundBlurStep::Low) => 0.71,
+            BackgroundBlurInput::Step(BackgroundBlurStep::Medium) => 0.87,
+            BackgroundBlurInput::Step(BackgroundBlurStep::High) => 1.0,
         }))
     }
 }

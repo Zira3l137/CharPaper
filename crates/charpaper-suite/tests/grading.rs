@@ -49,5 +49,15 @@ fn background_blur_reads_amounts_and_older_steps() {
     assert_eq!(blur("-1.0"), 0.0);
     assert_eq!(blur("\"off\""), 0.0);
     assert_eq!(blur("\"low\""), 0.71);
+    assert_eq!(blur("\"medium\""), 0.87);
     assert_eq!(blur("\"high\""), 1.0);
+}
+
+#[test]
+fn old_sky_brightness_is_used_when_strength_is_absent() {
+    let old: EnvironmentEntry = toml::from_str("brightness = 750.0").unwrap();
+    assert_eq!(old.strength(), Some(0.75));
+
+    let both: EnvironmentEntry = toml::from_str("brightness = 750.0\nsky_strength = 0.5").unwrap();
+    assert_eq!(both.strength(), Some(0.5));
 }
