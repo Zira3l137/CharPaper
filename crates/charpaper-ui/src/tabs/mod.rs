@@ -23,6 +23,7 @@ use charpaper_scene::StageKey;
 use charpaper_settings::GazeSettings;
 use charpaper_settings::Graphics;
 use charpaper_settings::GraphicsCards;
+use charpaper_settings::Hearing;
 use charpaper_settings::Monitors;
 use charpaper_settings::MusicSettings;
 use charpaper_settings::PhysicsSettings;
@@ -39,6 +40,7 @@ use charpaper_settings::Volumes;
 use crate::held::Held;
 use crate::locale::Locale;
 use crate::row::Row;
+use crate::row::RowsDirty;
 use settings::PickedMonitor;
 
 pub(crate) struct TabsPlugin;
@@ -77,23 +79,26 @@ type StageSources = (
 pub(crate) fn sources_changed(
     focus: Res<FocusedStage>,
     stages: Query<(), (With<Stage>, Or<StageSources>)>,
-    settings: (Res<UiState>, Res<RenderSettings>, Res<ScreenSettings>, Res<Volumes>),
+    settings: (Res<UiState>, Res<RenderSettings>, Res<ScreenSettings>, Res<Volumes>, Res<Hearing>),
     world: (Res<Monitors>, Res<AvailableSuites>, Res<Held>, Res<Locale>),
     app: (Res<SystemSettings>, Res<StartAtLogin>, Res<PickedMonitor>),
     updates: (Res<UpdateStatus>, Res<UpdateCheck>),
     cards: Res<GraphicsCards>,
     new_rows: Query<(), Added<Row>>,
+    dirty: Res<RowsDirty>,
 ) -> bool {
-    let (ui, render, screen, volumes) = settings;
+    let (ui, render, screen, volumes, hearing) = settings;
     let (monitors, suites, held, locale) = world;
     let (system, start_at_login, picked_monitor) = app;
     let (update, check) = updates;
-    focus.is_changed()
+    dirty.is_changed()
+        || focus.is_changed()
         || focus.0.is_some_and(|stage| stages.contains(stage))
         || ui.is_changed()
         || render.is_changed()
         || screen.is_changed()
         || volumes.is_changed()
+        || hearing.is_changed()
         || monitors.is_changed()
         || suites.is_changed()
         || held.is_changed()

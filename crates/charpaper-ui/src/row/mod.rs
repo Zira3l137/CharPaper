@@ -40,6 +40,7 @@ pub(crate) struct RowsPlugin;
 impl Plugin for RowsPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<OpenPicker>()
+            .init_resource::<RowsDirty>()
             .add_plugins((wheel::WheelPlugin, scrub::ScrubPlugin))
             .add_observer(on_click)
             .add_systems(
@@ -60,6 +61,9 @@ impl Plugin for RowsPlugin {
 // Every row on screen is up to date once this has run.
 #[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
 pub(crate) struct DrawRows;
+
+#[derive(Resource, Default)]
+pub(crate) struct RowsDirty;
 
 // Plain functions rather than systems, so a row is a few lines: they take the whole world, and
 // FocusedWorld reaches into the stage the panel shows.
@@ -156,6 +160,7 @@ impl Step {
         move |world: &mut World| {
             if let Some(change) = world.get::<Row>(row).map(|row| row.change) {
                 change(world, &self);
+                world.resource_mut::<RowsDirty>().set_changed();
             }
         }
     }
@@ -458,5 +463,115 @@ fn on_click(
         }
     } else if opens {
         open.0 = if open.0 == Some(row) { None } else { Some(row) };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use charpaper_scene::AvailableSuites;
+    use charpaper_settings::GraphicsCards;
+    use charpaper_settings::Hearing;
+    use charpaper_settings::Monitors;
+    use charpaper_settings::RenderSettings;
+    use charpaper_settings::ScreenSettings;
+    use charpaper_settings::StartAtLogin;
+    use charpaper_settings::SystemSettings;
+    use charpaper_settings::UiState;
+    use charpaper_settings::UpdateCheck;
+    use charpaper_settings::UpdateStatus;
+    use charpaper_settings::Volumes;
+
+    use super::*;
+    use crate::held::Held;
+    use crate::locale::UiConfig;
+    use crate::tabs::settings::PickedMonitor;
+
+    #[derive(Resource, Default)]
+    struct UntrackedValue(bool);
+
+    fn rows_app() -> App {
+        let mut app = App::new();
+        app.init_resource::<RowsDirty>()
+            .init_resource::<FocusedStage>()
+            .init_resource::<UiState>()
+            .init_resource::<RenderSettings>()
+            .init_resource::<ScreenSettings>()
+            .init_resource::<Volumes>()
+            .init_resource::<Hearing>()
+            .init_resource::<Monitors>()
+            .init_resource::<AvailableSuites>()
+            .init_resource::<Held>()
+            .init_resource::<SystemSettings>()
+            .init_resource::<StartAtLogin>()
+            .init_resource::<PickedMonitor>()
+            .init_resource::<UpdateStatus>()
+            .init_resource::<UpdateCheck>()
+            .init_resource::<GraphicsCards>()
+            .insert_resource(Locale::load(&UiConfig {
+                language: Some("en-US".into()),
+                ..default()
+            }))
+            .add_systems(PostUpdate, show_rows.run_if(crate::tabs::sources_changed));
+        app
+    }
+
+    fn switch_selection(app: &App, row: Entity) -> Option<usize> {
+        let Shown::Choice { current, .. } = app.world().get::<Shown>(row).unwrap() else {
+            panic!("row should show a switch");
+        };
+        *current
+    }
+
+    #[test]
+    fn the_quiet_for_others_row_refreshes_after_input_and_external_changes() {
+        let mut app = rows_app();
+        let row = app
+            .world_mut()
+            .spawn(
+                Setting {
+                    label: |_| String::new(),
+                    help: |_| String::new(),
+                    show: |world, l| Some(switch(l, world.resource::<Hearing>().quiet_for_others)),
+                    change: |world, step| {
+                        flip(&mut world.resource_mut::<Hearing>().quiet_for_others, step)
+                    },
+                }
+                .row(false),
+            )
+            .id();
+        app.update();
+        assert_eq!(switch_selection(&app, row), Some(1));
+
+        Step { change: Change::By(1), continuous: false }.on(row).apply(app.world_mut());
+        app.update();
+        assert_eq!(switch_selection(&app, row), Some(0));
+
+        app.world_mut().resource_mut::<Hearing>().quiet_for_others = true;
+        app.update();
+        assert_eq!(switch_selection(&app, row), Some(1));
+    }
+
+    #[test]
+    fn row_actions_refresh_values_that_have_no_external_watcher() {
+        let mut app = rows_app();
+        app.init_resource::<UntrackedValue>();
+        let row = app
+            .world_mut()
+            .spawn(
+                Setting {
+                    label: |_| String::new(),
+                    help: |_| String::new(),
+                    show: |world, l| Some(switch(l, world.resource::<UntrackedValue>().0)),
+                    change: |world, step| flip(&mut world.resource_mut::<UntrackedValue>().0, step),
+                }
+                .row(false),
+            )
+            .id();
+        app.update();
+        assert_eq!(switch_selection(&app, row), Some(0));
+
+        Step { change: Change::By(1), continuous: false }.on(row).apply(app.world_mut());
+        app.update();
+        assert_eq!(switch_selection(&app, row), Some(1));
     }
 }
