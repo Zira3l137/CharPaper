@@ -165,6 +165,25 @@ export leaves data behind in the .blend.
 
 [RELEASING.md](https://github.com/Zira3l137/CharPaper/blob/main/RELEASING.md) explains how versions and nightly builds are made.
 
+## File format compatibility
+
+Use the Blender exporter shipped with the app release when checking an export. Include the
+app and exporter versions when reporting a problem from a nightly or development build.
+The file formats have independent versions.
+
+| File | Supported input |
+|---|---|
+| `suite.toml` | Schema 2, including legacy `brightness` and named `background_blur` values. New exports use `sky_strength` and numeric blur. |
+| `suite.chr` | Pack format 1. See the [pack layout and limits](chr-format.md). |
+| A clip's `.json` | Clip format 1. |
+| `state.toml` | Settings format 1 and older unversioned saves. Opening a newer version puts settings in read-only mode. |
+
+Keep existing schema-2 exports readable. An optional field can be added to the same
+schema when an older export without it still behaves the same. Update the exporter,
+schema and validation tests together. An incompatible format change needs a version
+decision and a documented conversion that works from an existing export, including
+when its original Blender project is unavailable.
+
 ## The panel's icons
 
 The panel draws its icons from a font of its own,
