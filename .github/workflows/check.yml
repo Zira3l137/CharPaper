@@ -50,3 +50,34 @@ jobs:
           )
           cargo clippy --locked --all-targets "${charpaper_core_packages[@]}" -- -D warnings
           cargo test --locked --no-fail-fast "${charpaper_core_packages[@]}"
+
+  runtime:
+    name: Runtime (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@1.95.0
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Run CPU-only runtime and platform tests
+        run: >-
+          cargo test --locked --no-fail-fast --target x86_64-pc-windows-msvc
+          -p charpaper
+          -p charpaper-audio
+          -p charpaper-monitor
+          -p charpaper-scene
+          -p charpaper-settings
+          -p charpaper-tray
+          -p charpaper-ui
+          -p charpaper-windows
+
+      - name: Check optional runtime features
+        run: >-
+          cargo check --locked --all-targets --all-features
+          --target x86_64-pc-windows-msvc -p charpaper
