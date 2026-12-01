@@ -33,6 +33,7 @@ use charpaper_settings::PhysicsSettings;
 use charpaper_suite::ChainCursor;
 use charpaper_suite::PhysicsChain;
 
+use crate::actor::to_anim;
 use crate::character::Armature;
 use crate::character::CharacterActor;
 use crate::character::ShownSkin;
@@ -165,7 +166,9 @@ pub(crate) fn bind_springs(
                 .map(|&entity| {
                     let source = match actor.node_index(entity) {
                         Some(at) => Source::Rig(at),
-                        None => Source::Rest(to_anim(transforms.get(entity).ok())),
+                        None => Source::Rest(to_anim(
+                            &transforms.get(entity).copied().unwrap_or_default(),
+                        )),
                     };
                     (entity, source)
                 })
@@ -405,13 +408,4 @@ fn world(entity: Entity, parents: &Query<&ChildOf>, transforms: &Query<&Transfor
         .chain(parents.iter_ancestors(entity))
         .filter_map(|e| transforms.get(e).ok())
         .fold(Affine3A::IDENTITY, |below, transform| transform.compute_affine() * below)
-}
-
-fn to_anim(transform: Option<&Transform>) -> charpaper_anim::Transform {
-    let transform = transform.copied().unwrap_or_default();
-    charpaper_anim::Transform {
-        translation: transform.translation,
-        rotation: transform.rotation,
-        scale: transform.scale,
-    }
 }

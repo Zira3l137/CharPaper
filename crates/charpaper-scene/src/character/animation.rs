@@ -16,6 +16,7 @@ use charpaper_audio::Sound;
 use charpaper_suite::ClipCue;
 use charpaper_suite::ClipMode;
 
+use crate::actor::{to_anim, to_bevy};
 use crate::assets::asset_path;
 use crate::character::Armature;
 use crate::character::binding::InstanceReady;
@@ -201,12 +202,7 @@ pub(crate) fn build_actor(
             let Ok((name, transform)) = nodes.get(node) else {
                 continue;
             };
-            let rest = charpaper_anim::Transform {
-                translation: transform.translation,
-                rotation: transform.rotation,
-                scale: transform.scale,
-            };
-            rig.nodes.push((name.to_string(), rest));
+            rig.nodes.push((name.to_string(), to_anim(transform)));
             entities.push(node);
         }
         let actor = CharacterActor {
@@ -365,12 +361,7 @@ pub(crate) fn mix_character(
 
         for (&entity, pose) in actor.nodes.iter().zip(&actor.actor.pose().nodes) {
             if let Ok(mut transform) = transforms.get_mut(entity) {
-                let posed = Transform {
-                    translation: pose.translation,
-                    rotation: pose.rotation,
-                    scale: pose.scale,
-                };
-                transform.set_if_neq(posed);
+                transform.set_if_neq(to_bevy(pose));
             }
         }
 

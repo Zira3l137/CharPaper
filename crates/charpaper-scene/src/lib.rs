@@ -1,3 +1,4 @@
+mod actor;
 mod ambient_occlusion;
 mod animated;
 mod assets;

@@ -23,6 +23,7 @@ use charpaper_suite::ClipFile;
 use charpaper_suite::ClipMode;
 use charpaper_suite::Suite;
 
+use crate::actor::{to_anim, to_bevy};
 use crate::assets::asset_path;
 use crate::clips::ClipAsset;
 use crate::clips::Timeline;
@@ -100,12 +101,7 @@ pub(crate) fn rig_of(
     let mut pending = vec![root];
     while let Some(node) = pending.pop() {
         if let Ok((name, transform)) = nodes.get(node) {
-            let rest = charpaper_anim::Transform {
-                translation: transform.translation,
-                rotation: transform.rotation,
-                scale: transform.scale,
-            };
-            rig.nodes.push((name.to_string(), rest));
+            rig.nodes.push((name.to_string(), to_anim(transform)));
             entities.push(node);
         }
         let below = children.get(node).map(|c| &**c).unwrap_or_default();
@@ -286,12 +282,7 @@ fn mix_props(
 
         for (&node, pose) in prop.nodes.iter().zip(&prop.actor.pose().nodes) {
             if let Ok(mut transform) = transforms.get_mut(node) {
-                let posed = Transform {
-                    translation: pose.translation,
-                    rotation: pose.rotation,
-                    scale: pose.scale,
-                };
-                transform.set_if_neq(posed);
+                transform.set_if_neq(to_bevy(pose));
             }
         }
 
