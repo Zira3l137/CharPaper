@@ -95,7 +95,7 @@ Asset loading can take several frames. Adding a `WorldAssetRoot` requests an ins
 Systems that need its bones or meshes use that readiness signal. Clip binding separately checks
 `Assets<ClipAsset>` each frame and picks up clips as they arrive.
 
-The pose systems run in `PostUpdate`.
+The pose systems run in `PostUpdate`. `crates/charpaper-scene/src/schedule.rs` declares their order.
 
 | Order | Work |
 |-------|------|

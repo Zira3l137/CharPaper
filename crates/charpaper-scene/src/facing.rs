@@ -7,7 +7,6 @@ use std::collections::HashMap;
 
 use bevy::math::Affine3A;
 use bevy::prelude::*;
-use bevy::transform::TransformSystems;
 use charpaper_gaze::Eye;
 use charpaper_gaze::Facing;
 use charpaper_gaze::face;
@@ -16,21 +15,17 @@ use charpaper_suite::Aim;
 use charpaper_suite::Axis;
 
 use crate::camera::SceneView;
-use crate::gaze;
+use crate::schedule::PoseSet;
 use crate::stage::StageOf;
 use crate::state::CharacterState;
 use crate::suite::ActiveSuite;
 
 pub(crate) struct FacingPlugin;
 
-// After the pose and gaze, as a constraint comes after the action in Blender, and before
-// physics, so a chain hanging from what turns swings from where it turned to.
 impl Plugin for FacingPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Update, find_facing).add_systems(
-            PostUpdate,
-            face_camera.after(gaze::aim).before(TransformSystems::Propagate),
-        );
+        app.add_systems(Update, find_facing)
+            .add_systems(PostUpdate, face_camera.in_set(PoseSet::Face));
     }
 }
 
@@ -116,7 +111,7 @@ fn axis(axis: Axis) -> Vec3 {
 
 // The camera is where it ended up last frame: the view only gets its final place, parallax
 // and all, after propagation. A frame late is too little to see, and gaze takes the same.
-pub(crate) fn face_camera(
+fn face_camera(
     mut facing: Query<(Entity, &mut FacesCamera)>,
     mut transforms: Query<&mut Transform>,
     parents: Query<&ChildOf>,

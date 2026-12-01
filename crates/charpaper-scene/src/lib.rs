@@ -22,6 +22,7 @@ mod mirror;
 mod pack_source;
 mod props;
 mod render;
+mod schedule;
 mod screens;
 mod shadows;
 mod shape_keys;
@@ -55,6 +56,7 @@ pub use look::Resolved;
 pub use look::RestoreLook;
 pub use pack_source::suite_source;
 pub use render::MsaaSupport;
+use schedule::SceneSet;
 pub use screens::Screen;
 pub use screens::ScreenMonitor;
 pub use screens::ScreenPlace;
@@ -80,15 +82,6 @@ pub use suite::AvailableSuites;
 pub use suite::SuiteProblems;
 pub use thumbnails::Thumbnails;
 
-// Every frame, in this order: swap a stage's suite if another one was picked, fill in a suite
-// that was just loaded, then let every part catch up with the stage's CharacterState.
-#[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
-pub(crate) enum SceneSet {
-    Switch,
-    Fill,
-    Run,
-}
-
 // What a screen shows wherever no stage draws, such as before its suite has loaded.
 const CLEAR_COLOR: Color = Color::srgb(0.05, 0.06, 0.09);
 
@@ -98,6 +91,7 @@ pub struct ScenePlugin {
 
 impl Plugin for ScenePlugin {
     fn build(&self, app: &mut App) {
+        schedule::configure(app);
         // The app inserts what state.toml holds before adding this plugin.
         app.insert_resource(self.config.clone())
             .init_resource::<RenderSettings>()
@@ -105,7 +99,6 @@ impl Plugin for ScenePlugin {
             .insert_resource(ClearColor(CLEAR_COLOR))
             // No built-in lighting: only what the environment ships lights the character.
             .insert_resource(GlobalAmbientLight::NONE)
-            .configure_sets(Update, (SceneSet::Switch, SceneSet::Fill, SceneSet::Run).chain())
             .add_plugins((
                 stage::StagePlugin,
                 ambient_occlusion::AmbientOcclusionPlugin,

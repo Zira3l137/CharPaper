@@ -1,8 +1,6 @@
-use bevy::app::AnimationSystems;
 use bevy::ecs::system::SystemParam;
 use bevy::mesh::morph::MorphWeights;
 use bevy::prelude::*;
-use bevy::transform::TransformSystems;
 use bevy::world_serialization::WorldInstanceReady;
 use charpaper_gaze::Eyes;
 use charpaper_gaze::Frame;
@@ -21,6 +19,7 @@ use crate::character::ShownSkin;
 use crate::character::SkinObjects;
 use crate::hotspots::Hotspots;
 use crate::render::ScreenParts;
+use crate::schedule::PoseSet;
 use crate::screens::Screen;
 use crate::screens::ScreenPlace;
 use crate::screens::in_picture;
@@ -49,10 +48,7 @@ impl Plugin for GazePlugin {
             .add_observer(build_rig)
             .add_systems(Update, reset_rig.in_set(SceneSet::Fill))
             .add_systems(Update, find_shape_keys.in_set(SceneSet::Run))
-            .add_systems(
-                PostUpdate,
-                aim.after(AnimationSystems).before(TransformSystems::Propagate),
-            );
+            .add_systems(PostUpdate, aim.in_set(PoseSet::Aim));
     }
 }
 
@@ -305,14 +301,14 @@ fn find_stage_shape_keys(
 
 // The bones the gaze reads and turns, and the shape keys it sets.
 #[derive(SystemParam)]
-pub(crate) struct Bones<'w, 's> {
+struct Bones<'w, 's> {
     globals: Query<'w, 's, &'static GlobalTransform>,
     parents: Query<'w, 's, &'static ChildOf>,
     transforms: Query<'w, 's, &'static mut Transform>,
     morphs: Query<'w, 's, &'static mut MorphWeights>,
 }
 
-pub(crate) fn aim(
+fn aim(
     time: Res<Time>,
     cursor: Res<CursorPosition>,
     mut stages: Query<(

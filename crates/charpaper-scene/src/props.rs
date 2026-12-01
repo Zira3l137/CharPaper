@@ -25,17 +25,17 @@ use charpaper_suite::Suite;
 
 use crate::assets::asset_path;
 use crate::clips::ClipAsset;
-use crate::clips::Mixing;
 use crate::clips::Timeline;
 use crate::clips::due;
 use crate::hotspots::Reactions;
+use crate::schedule::PoseSet;
 use crate::stage::StageOf;
 
 pub(crate) struct PropsPlugin;
 
 impl Plugin for PropsPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(PostUpdate, (add_loaded_clips, mix_props).chain().in_set(Mixing::Pose));
+        app.add_systems(PostUpdate, (add_loaded_clips, mix_props).chain().in_set(PoseSet::Mix));
     }
 }
 

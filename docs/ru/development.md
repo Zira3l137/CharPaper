@@ -99,7 +99,7 @@ cargo clippy --locked --all-targets -p charpaper-suite
 ориентируются на этот сигнал. Системы привязки клипов каждый кадр отдельно проверяют
 `Assets<ClipAsset>` и подключают клипы по мере загрузки.
 
-Позу обновляют системы из `PostUpdate`.
+Позу обновляют системы из `PostUpdate`. Их порядок задан в `crates/charpaper-scene/src/schedule.rs`.
 
 | Этап | Что происходит |
 |------|----------------|

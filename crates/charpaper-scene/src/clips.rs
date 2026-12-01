@@ -3,7 +3,6 @@
 
 use std::sync::Arc;
 
-use bevy::app::AnimationSystems;
 use bevy::asset::AssetLoader;
 use bevy::asset::AssetPath;
 use bevy::asset::LoadContext;
@@ -15,6 +14,7 @@ use charpaper_anim::Event;
 use charpaper_suite::ClipCue;
 
 use crate::SceneSet;
+use crate::schedule::PoseSet;
 use crate::suite::ActiveSuite;
 
 pub(crate) struct ClipsPlugin;
@@ -23,21 +23,9 @@ impl Plugin for ClipsPlugin {
     fn build(&self, app: &mut App) {
         app.init_asset::<ClipAsset>()
             .register_asset_loader(ClipLoader)
-            .configure_sets(
-                PostUpdate,
-                (Mixing::Clock, Mixing::Pose).chain().before(AnimationSystems),
-            )
             .add_systems(Update, start_timeline.in_set(SceneSet::Fill))
-            .add_systems(PostUpdate, advance_timelines.in_set(Mixing::Clock));
+            .add_systems(PostUpdate, advance_timelines.in_set(PoseSet::Clock));
     }
-}
-
-// Each frame the timelines move on, then every actor's mixer writes its pose: before Bevy's
-// own animation and gaze, which aims the head from that pose.
-#[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
-pub(crate) enum Mixing {
-    Clock,
-    Pose,
 }
 
 #[derive(Asset, TypePath)]

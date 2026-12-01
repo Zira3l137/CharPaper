@@ -7,7 +7,6 @@ mod skin;
 mod skin_keys;
 
 use bevy::prelude::*;
-use bevy::transform::TransformSystems;
 
 pub(crate) use animation::CharacterActor;
 pub use animation::CharacterClips;
@@ -19,7 +18,7 @@ pub use skin::SkinObjects;
 
 use crate::SceneSet;
 use crate::assets::load_armature;
-use crate::clips::Mixing;
+use crate::schedule::PoseSet;
 use crate::state::CharacterState;
 use crate::state::prefer;
 use crate::suite::ActiveSuite;
@@ -32,17 +31,15 @@ impl Plugin for CharacterPlugin {
     fn build(&self, app: &mut App) {
         app.add_observer(binding::mark_ready)
             .add_observer(drivers::keep_rest_pose)
-            .add_systems(PostUpdate, drivers::drive_shape_keys.after(TransformSystems::Propagate))
             .add_systems(
                 PostUpdate,
-                physics::swing
-                    .after(crate::gaze::aim)
-                    .after(crate::facing::face_camera)
-                    .before(TransformSystems::Propagate),
-            )
-            .add_systems(
-                PostUpdate,
-                (animation::mix_character, skin_keys::write_skin_keys).chain().in_set(Mixing::Pose),
+                (
+                    drivers::drive_shape_keys.in_set(PoseSet::Correctives),
+                    physics::swing.in_set(PoseSet::Physics),
+                    (animation::mix_character, skin_keys::write_skin_keys)
+                        .chain()
+                        .in_set(PoseSet::Mix),
+                ),
             )
             .add_systems(Update, (spawn_character, animation::list_clips).in_set(SceneSet::Fill))
             .add_systems(
