@@ -79,3 +79,49 @@ pub(crate) fn to_bevy(transform: &charpaper_anim::Transform) -> Transform {
         scale: transform.scale,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn binds_named_rest_transforms_and_only_changes_live_nodes_that_move() {
+        #[derive(Resource)]
+        struct TestActor(BoundActor);
+
+        let mut world = World::new();
+        let rest = Transform::from_xyz(2.0, 3.0, 4.0)
+            .with_rotation(Quat::from_rotation_y(0.5))
+            .with_scale(Vec3::new(1.0, 2.0, 3.0));
+        let live = world.spawn((Name::new("live"), rest)).id();
+        let gone = world.spawn((Name::new("gone"), Transform::default())).id();
+        let unnamed = world.spawn(Transform::default()).id();
+        let bound = world
+            .run_system_cached_with(
+                |In(entities): In<[Entity; 3]>, named: Query<(&Name, &Transform)>| {
+                    BoundActor::bind(entities, &named, 1, Duration::ZERO)
+                },
+                [unnamed, gone, live],
+            )
+            .unwrap();
+        assert_eq!(bound.node("live"), Some(live));
+        assert_eq!(bound.node_index(live), Some(1));
+        assert_eq!(bound.node_index(unnamed), None);
+        assert_eq!(bound.mixer().rig().nodes[1].1, to_anim(&rest));
+
+        world.insert_resource(TestActor(bound));
+        world.despawn(gone);
+        world.entity_mut(live).insert(Transform::default());
+        let mut schedule = Schedule::default();
+        schedule.add_systems(|actor: Res<TestActor>, mut transforms: Query<&mut Transform>| {
+            actor.0.write_pose(&mut transforms);
+        });
+        for changed in [true, false] {
+            world.clear_trackers();
+            schedule.run(&mut world);
+            let transform = world.entity(live).get_ref::<Transform>().unwrap();
+            assert_eq!(*transform, rest);
+            assert_eq!(transform.is_changed(), changed);
+        }
+    }
+}

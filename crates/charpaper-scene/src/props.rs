@@ -319,3 +319,78 @@ fn mix_props(
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use charpaper_anim::{Clip, Interpolation, LightTracks, Track};
+
+    use super::*;
+    use crate::stage::Stage;
+
+    #[test]
+    fn prop_owns_its_nodes_and_dispatches_lights_and_cues() {
+        let mut world = World::new();
+        let mut time = Time::<()>::default();
+        time.advance_by(Duration::from_millis(250));
+        world.insert_resource(time);
+        world.insert_resource(Hush(false));
+
+        let stage = world.spawn((Stage, Timeline::default())).id();
+        let root = world.spawn((Name::new("prop"), Transform::default(), ChildOf(stage))).id();
+        let nested = world.spawn((Name::new("nested"), Transform::default(), ChildOf(root))).id();
+        let mut bound = world
+            .run_system_cached_with(
+                |In((root, nested)): In<(Entity, Entity)>,
+                 children: Query<&Children>,
+                 nodes: Query<(&Name, &Transform)>| {
+                    bind_prop(root, &HashSet::from([nested]), &children, &nodes)
+                },
+                (root, nested),
+            )
+            .unwrap();
+        assert_eq!(bound.node("prop"), Some(root));
+        assert_eq!(bound.node("nested"), None);
+        let light = world.spawn(PointLight { intensity: 100.0, ..default() }).id();
+        let sound = PathBuf::from("lamp.ogg");
+        let id = bound.mixer_mut().add_clip(Arc::new(Clip {
+            duration: 1.0,
+            light: LightTracks {
+                strength: Track::new(vec![0.0], vec![0.5], Interpolation::Linear),
+                ..default()
+            },
+            ..default()
+        }));
+        bound.mixer_mut().play(BASE, id, Mode::Timeline);
+        world.entity_mut(root).insert(PropActor {
+            name: "prop".into(),
+            bound,
+            clips: vec![PropClip {
+                name: "flash".into(),
+                file: Handle::default(),
+                mode: ClipMode::Timeline,
+                cues: vec![ClipCue { at: 0.25, sound: sound.clone() }],
+                id: Some(id),
+            }],
+            sounds: BTreeMap::from([(sound, Handle::default())]),
+            light: Some(LitBy {
+                entity: light,
+                strength: 100.0,
+                color: LinearRgba::WHITE,
+                written: Light::default(),
+            }),
+            started: true,
+            own: None,
+            base: Some("flash".into()),
+        });
+
+        for seconds in [0.0, 0.5, 0.75] {
+            world.get_mut::<Timeline>(stage).unwrap().seconds = seconds;
+            world.run_system_cached(mix_props).unwrap();
+        }
+        assert_eq!(world.get::<PointLight>(light).unwrap().intensity, 50.0);
+        let mut cues = world.query_filtered::<&ChildOf, With<PropSound>>();
+        assert_eq!(cues.single(&world).unwrap().parent(), stage);
+    }
+}

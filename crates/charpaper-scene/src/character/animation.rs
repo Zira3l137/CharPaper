@@ -377,3 +377,68 @@ pub(crate) fn mix_character(
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use super::*;
+    use crate::stage::Stage;
+
+    #[test]
+    fn once_cues_play_and_the_selected_clip_returns_to_the_base() {
+        let mut world = World::new();
+        let mut time = Time::<()>::default();
+        time.advance_by(Duration::from_millis(250));
+        world.insert_resource(time);
+        world.insert_resource(Hush(false));
+
+        let sound = PathBuf::from("wave.ogg");
+        let clips = CharacterClips {
+            clips: BTreeMap::from([(
+                "wave".into(),
+                Clip {
+                    mode: ClipMode::Once,
+                    gaze: false,
+                    reaction_only: false,
+                    file: Handle::default(),
+                    cues: vec![ClipCue { at: 0.0, sound: sound.clone() }],
+                },
+            )]),
+            sounds: BTreeMap::from([(sound, Handle::default())]),
+            ..default()
+        };
+        let state = CharacterState { animation: Some("wave".into()), ..default() };
+        let stage = world.spawn((Stage, Timeline::default(), clips, state)).id();
+        let mut bound = world
+            .run_system_cached(|named: Query<(&Name, &Transform)>| {
+                BoundActor::bind([], &named, SLOTS, CROSSFADE)
+            })
+            .unwrap();
+        let wave = bound
+            .mixer_mut()
+            .add_clip(Arc::new(charpaper_anim::Clip { duration: 0.5, ..default() }));
+        bound.mixer_mut().play(BODY_ONCE, wave, Mode::Once);
+        let actor = world
+            .spawn((
+                ChildOf(stage),
+                CharacterActor {
+                    bound,
+                    ids: BTreeMap::from([("wave".into(), wave)]),
+                    expressions: BTreeMap::new(),
+                    chosen: Some("wave".into()),
+                    under: Some("idle".into()),
+                    face: None,
+                },
+            ))
+            .id();
+
+        for _ in 0..3 {
+            world.run_system_cached(mix_character).unwrap();
+        }
+        assert_eq!(world.get::<CharacterState>(stage).unwrap().animation.as_deref(), Some("idle"));
+        assert_eq!(world.get::<CharacterActor>(actor).unwrap().chosen.as_deref(), Some("idle"));
+        let mut cues = world.query_filtered::<&ChildOf, With<CueSound>>();
+        assert_eq!(cues.single(&world).unwrap().parent(), stage);
+    }
+}
