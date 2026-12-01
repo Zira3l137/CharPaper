@@ -58,6 +58,22 @@ fn suite(dir: &Path) -> PathBuf {
     out
 }
 
+fn index_start(bytes: &[u8]) -> usize {
+    usize::try_from(u64::from_le_bytes(bytes[16..24].try_into().unwrap())).unwrap()
+}
+
+// The fixture's first path sorts first because it is under clips/.
+fn first_entry_fields(bytes: &[u8]) -> usize {
+    let start = index_start(bytes);
+    let path_len = u16::from_le_bytes(bytes[start..start + 2].try_into().unwrap());
+    start + 2 + usize::from(path_len)
+}
+
+fn update_pack_id(bytes: &mut [u8]) {
+    let hash = blake3::hash(&bytes[index_start(bytes)..]);
+    bytes[32..48].copy_from_slice(&hash.as_bytes()[..16]);
+}
+
 #[test]
 fn files_come_back_as_they_went_in() {
     let dir = folder("round-trip");
@@ -254,6 +270,60 @@ fn damage_is_reported_not_read() {
     let mut data = good.clone();
     data[json.offset as usize + json.stored as usize / 2] ^= 0x55;
     let pack = damaged(&data).unwrap();
+    assert!(matches!(pack.read("clips/idle.json"), Err(PackError::Damaged { .. })));
+    let mut stream = pack.reader("clips/idle.json").unwrap();
+    assert!(stream.read_to_end(&mut Vec::new()).is_err());
+}
+
+#[test]
+fn header_ranges_and_index_counts_must_agree() {
+    let out = suite(&folder("header-ranges"));
+    let good = fs::read(&out).unwrap();
+
+    let mut wrong = good.clone();
+    wrong[16..24].copy_from_slice(&u64::MAX.to_le_bytes());
+    fs::write(&out, &wrong).unwrap();
+    assert!(matches!(Pack::open(&out), Err(PackError::Damaged { .. })));
+
+    for count in [0u32, 7] {
+        let mut wrong = good.clone();
+        wrong[12..16].copy_from_slice(&count.to_le_bytes());
+        fs::write(&out, &wrong).unwrap();
+        assert!(matches!(Pack::open(&out), Err(PackError::Damaged { .. })));
+    }
+
+    let mut short = good;
+    short.pop();
+    let len = (short.len() - index_start(&short)) as u64;
+    short[24..32].copy_from_slice(&len.to_le_bytes());
+    update_pack_id(&mut short);
+    fs::write(&out, short).unwrap();
+    assert!(matches!(Pack::open(&out), Err(PackError::Damaged { .. })));
+}
+
+#[test]
+fn entry_ranges_and_sizes_must_agree() {
+    let out = suite(&folder("entry-ranges"));
+    let good = fs::read(&out).unwrap();
+    let offset = first_entry_fields(&good);
+
+    let mut outside = good.clone();
+    outside[offset + 8..offset + 16].copy_from_slice(&u64::MAX.to_le_bytes());
+    update_pack_id(&mut outside);
+    fs::write(&out, outside).unwrap();
+    assert!(matches!(Pack::open(&out), Err(PackError::Damaged { .. })));
+
+    let mut wrong_method = good.clone();
+    wrong_method[offset + 24] = 0;
+    update_pack_id(&mut wrong_method);
+    fs::write(&out, wrong_method).unwrap();
+    assert!(matches!(Pack::open(&out), Err(PackError::Damaged { .. })));
+
+    let mut wrong_size = good;
+    wrong_size[offset + 16..offset + 24].copy_from_slice(&16u64.to_le_bytes());
+    update_pack_id(&mut wrong_size);
+    fs::write(&out, wrong_size).unwrap();
+    let pack = Pack::open(&out).unwrap();
     assert!(matches!(pack.read("clips/idle.json"), Err(PackError::Damaged { .. })));
 }
 
