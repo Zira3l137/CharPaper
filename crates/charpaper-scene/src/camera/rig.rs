@@ -22,7 +22,7 @@ use crate::camera::orbit::update_camera_transform;
 use crate::camera::parallax::Sway;
 use crate::character::Armature;
 use crate::props::PropActor;
-use crate::props::rig_of;
+use crate::props::bind_prop;
 use crate::stage::Stage;
 use crate::stage::StageOf;
 use crate::state::CharacterState;
@@ -195,7 +195,7 @@ pub(crate) fn on_rig_ready(
     };
     let prop = PropActor::new(
         &rig.name,
-        rig_of(ready.entity, &HashSet::new(), &children, &nodes),
+        bind_prop(ready.entity, &HashSet::new(), &children, &nodes),
         (std::slice::from_ref(clip), None),
         (&suite.0, &assets),
         None,

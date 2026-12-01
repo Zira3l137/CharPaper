@@ -13,7 +13,6 @@ use charpaper_anim::ClipId;
 use charpaper_anim::Event;
 use charpaper_anim::Light;
 use charpaper_anim::Mode;
-use charpaper_anim::Rig;
 use charpaper_audio::AudioSource;
 use charpaper_audio::Hush;
 use charpaper_audio::Layer;
@@ -23,7 +22,8 @@ use charpaper_suite::ClipFile;
 use charpaper_suite::ClipMode;
 use charpaper_suite::Suite;
 
-use crate::actor::{to_anim, to_bevy};
+use crate::actor::BoundActor;
+use crate::actor::to_bevy;
 use crate::assets::asset_path;
 use crate::clips::ClipAsset;
 use crate::clips::Timeline;
@@ -49,8 +49,7 @@ const FADE: Duration = Duration::from_millis(250);
 #[derive(Component)]
 pub(crate) struct PropActor {
     name: String,
-    actor: Actor,
-    nodes: Vec<Entity>,
+    bound: BoundActor,
     clips: Vec<PropClip>,
     sounds: BTreeMap<PathBuf, Handle<AudioSource>>,
     light: Option<LitBy>,
@@ -58,7 +57,6 @@ pub(crate) struct PropActor {
     // The clip it plays by itself, as suite.toml picks it.
     own: Option<String>,
     base: Option<String>,
-    events: Vec<Event>,
 }
 
 struct PropClip {
@@ -90,30 +88,26 @@ type Lights<'w, 's> = Query<
 
 // The rig is the prop's node and every named node under it, at rest as they spawned, except
 // those of `others`, which are props of their own.
-pub(crate) fn rig_of(
+pub(crate) fn bind_prop(
     root: Entity,
     others: &HashSet<Entity>,
     children: &Query<&Children>,
     nodes: &Query<(&Name, &Transform)>,
-) -> (Rig, Vec<Entity>) {
-    let mut rig = Rig::default();
-    let mut entities = Vec::new();
+) -> BoundActor {
     let mut pending = vec![root];
-    while let Some(node) = pending.pop() {
-        if let Ok((name, transform)) = nodes.get(node) {
-            rig.nodes.push((name.to_string(), to_anim(transform)));
-            entities.push(node);
-        }
+    let entities = std::iter::from_fn(|| {
+        let node = pending.pop()?;
         let below = children.get(node).map(|c| &**c).unwrap_or_default();
         pending.extend(below.iter().filter(|child| !others.contains(child)));
-    }
-    (rig, entities)
+        Some(node)
+    });
+    BoundActor::bind(entities, nodes, SLOTS, FADE)
 }
 
 impl PropActor {
     pub(crate) fn new(
         name: &str,
-        (rig, nodes): (Rig, Vec<Entity>),
+        bound: BoundActor,
         (clips, own): (&[ClipFile], Option<&str>),
         (suite, assets): (&Suite, &AssetServer),
         light: Option<(Entity, f32, Color)>,
@@ -142,15 +136,13 @@ impl PropActor {
         });
         Self {
             name: name.to_string(),
-            actor: Actor::new(rig, SLOTS, FADE.as_secs_f32()),
-            nodes,
+            bound,
             clips,
             sounds,
             light,
             started: false,
             own: own.map(str::to_owned),
             base: None,
-            events: Vec::new(),
         }
     }
 }
@@ -161,16 +153,15 @@ impl PropActor {
     }
 
     pub(crate) fn mixer(&self) -> &Actor {
-        &self.actor
+        &self.bound.mixer
     }
 
     pub(crate) fn mixer_mut(&mut self) -> &mut Actor {
-        &mut self.actor
+        &mut self.bound.mixer
     }
 
     pub(crate) fn node(&self, name: &str) -> Option<Entity> {
-        let at = self.actor.rig().nodes.iter().position(|(own, _)| own == name)?;
-        self.nodes.get(at).copied()
+        self.bound.node(name)
     }
 
     // None while it is still loading.
@@ -196,7 +187,7 @@ impl PropActor {
         let (Some(id), Some(mode)) = (clip.id, base_mode(clip.mode)) else {
             return false;
         };
-        self.actor.cut(BASE, id, mode);
+        self.bound.mixer.cut(BASE, id, mode);
         self.base = Some(name.to_string());
         self.started = true;
         true
@@ -233,7 +224,7 @@ fn add_loaded_clips(mut props: Query<&mut PropActor>, files: Res<Assets<ClipAsse
         let prop = &mut *prop;
         for clip in prop.clips.iter_mut().filter(|clip| clip.id.is_none()) {
             if let Some(file) = files.get(&clip.file) {
-                clip.id = Some(prop.actor.add_clip(file.0.clone()));
+                clip.id = Some(prop.bound.mixer.add_clip(file.0.clone()));
             }
         }
         if prop.started {
@@ -252,7 +243,7 @@ fn add_loaded_clips(mut props: Query<&mut PropActor>, files: Res<Assets<ClipAsse
             continue;
         };
         let mode = if own.mode == ClipMode::Hold { Mode::Hold } else { Mode::Timeline };
-        prop.actor.play(BASE, id, mode);
+        prop.bound.mixer.play(BASE, id, mode);
         prop.base = Some(own.name.clone());
         prop.started = true;
         debug!("prop {:?} plays its clip", prop.name);
@@ -277,16 +268,16 @@ fn mix_props(
             continue;
         };
         let prop = &mut *prop;
-        prop.events.clear();
-        prop.actor.update(timeline.seconds, time.delta_secs(), &mut prop.events);
+        prop.bound.events.clear();
+        prop.bound.mixer.update(timeline.seconds, time.delta_secs(), &mut prop.bound.events);
 
-        for (&node, pose) in prop.nodes.iter().zip(&prop.actor.pose().nodes) {
+        for (&node, pose) in prop.bound.nodes.iter().zip(&prop.bound.mixer.pose().nodes) {
             if let Ok(mut transform) = transforms.get_mut(node) {
                 transform.set_if_neq(to_bevy(pose));
             }
         }
 
-        let light = prop.actor.pose().light;
+        let light = prop.bound.mixer.pose().light;
         if let Some(lit) = &mut prop.light
             && lit.written != light
             && let Ok((point, spot, sun)) = lights.get_mut(lit.entity)
@@ -310,7 +301,7 @@ fn mix_props(
         if hush.0 {
             continue;
         }
-        for event in &prop.events {
+        for event in &prop.bound.events {
             let Event::Passed { clip, .. } = *event else {
                 continue;
             };
