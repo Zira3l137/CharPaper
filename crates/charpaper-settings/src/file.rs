@@ -1,14 +1,18 @@
+use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::Path;
 
 use serde::Deserialize;
 use serde::Serialize;
+use serde::de::DeserializeOwned;
 
 use crate::audio::Hearing;
 use crate::audio::Volumes;
 use crate::render::RenderSettings;
 use crate::screen::ScreenSettings;
+use crate::screen::StageId;
+use crate::stage::StageSeed;
 use crate::stage::StageSeeds;
 use crate::system::SystemSettings;
 use crate::ui::UiState;
@@ -33,7 +37,7 @@ pub struct SavedState {
 #[derive(Clone)]
 pub struct Loaded {
     pub state: SavedState,
-    pub problem: Option<String>,
+    pub problems: Vec<String>,
     pub writable: bool,
 }
 
@@ -60,23 +64,110 @@ fn read_document(text: &str) -> Result<toml::Table, String> {
 pub fn load(path: &Path) -> Loaded {
     let read_only = |problem: String| Loaded {
         state: SavedState::default(),
-        problem: Some(format!(
-            "cannot load {}: {problem}; using defaults with saving disabled",
-            path.display()
-        )),
+        problems: vec![format!(
+            "cannot load settings ({problem}). Using defaults with saving disabled."
+        )],
         writable: false,
     };
     let text = match fs::read_to_string(path) {
         Ok(text) => text,
         Err(err) if err.kind() == io::ErrorKind::NotFound => {
-            return Loaded { state: SavedState::default(), problem: None, writable: true };
+            return Loaded { state: SavedState::default(), problems: Vec::new(), writable: true };
         }
         Err(err) => return read_only(err.to_string()),
     };
-    match read_document(&text).and_then(|doc| doc.try_into().map_err(|e| e.to_string())) {
-        Ok(state) => Loaded { state, problem: None, writable: true },
-        Err(problem) => read_only(problem),
+    let document = match read_document(&text) {
+        Ok(document) => document,
+        Err(problem) => return read_only(problem),
+    };
+    let mut problems = Vec::new();
+    let state = recover(document, &mut problems);
+    let writable = problems.is_empty();
+    if !writable {
+        problems.push("Recovered readable settings with saving disabled.".into());
     }
+    Loaded { state, problems, writable }
+}
+
+fn recover(mut document: toml::Table, problems: &mut Vec<String>) -> SavedState {
+    SavedState {
+        system: section(&mut document, "system", "", problems),
+        ui: section(&mut document, "ui", "", problems),
+        render: section(&mut document, "render", "", problems),
+        screen: section(&mut document, "screen", "", problems),
+        audio: section(&mut document, "audio", "", problems),
+        hearing: section(&mut document, "hearing", "", problems),
+        stages: recover_stages(section(&mut document, "stages", "", problems), problems),
+    }
+}
+
+fn recover_stages(stages: toml::Table, problems: &mut Vec<String>) -> StageSeeds {
+    let mut seeds = BTreeMap::new();
+    for (name, value) in stages {
+        let stage = match StageId::try_from(name) {
+            Ok(stage) => stage,
+            Err(err) => {
+                problems.push(err);
+                continue;
+            }
+        };
+        let path = format!("stages.{stage}");
+        let Some(mut fields) = decode(value, &path, problems) else {
+            continue;
+        };
+        let seed = StageSeed {
+            suite: section(&mut fields, "suite", &path, problems),
+            gaze: section(&mut fields, "gaze", &path, problems),
+            view: section(&mut fields, "view", &path, problems),
+            music: section(&mut fields, "music", &path, problems),
+            physics: section(&mut fields, "physics", &path, problems),
+            suites: suite_entries(&mut fields, "suites", &path, problems),
+            looks: suite_entries(&mut fields, "looks", &path, problems),
+            graphics: section(&mut fields, "graphics", &path, problems),
+        };
+        seeds.insert(stage, seed);
+    }
+    StageSeeds(seeds)
+}
+
+fn suite_entries<T: DeserializeOwned>(
+    stage: &mut toml::Table,
+    key: &str,
+    path: &str,
+    problems: &mut Vec<String>,
+) -> BTreeMap<String, T> {
+    let entries: toml::Table = section(stage, key, path, problems);
+    entries
+        .into_iter()
+        .filter_map(|(name, value)| {
+            let value = decode(value, &format!("{path}.{key}.{name:?}"), problems)?;
+            Some((name, value))
+        })
+        .collect()
+}
+
+fn section<T: DeserializeOwned + Default>(
+    table: &mut toml::Table,
+    key: &str,
+    parent: &str,
+    problems: &mut Vec<String>,
+) -> T {
+    let Some(value) = table.remove(key) else {
+        return T::default();
+    };
+    let path = if parent.is_empty() { key.to_string() } else { format!("{parent}.{key}") };
+    decode(value, &path, problems).unwrap_or_default()
+}
+
+fn decode<T: DeserializeOwned>(
+    value: toml::Value,
+    path: &str,
+    problems: &mut Vec<String>,
+) -> Option<T> {
+    value
+        .try_into()
+        .inspect_err(|err| problems.push(format!("invalid settings in {path} ({err})")))
+        .ok()
 }
 
 // Written to a temporary file and renamed, so a crash mid-write can't truncate it.
@@ -93,7 +184,6 @@ mod tests {
     use std::path::PathBuf;
 
     use super::*;
-    use crate::screen::StageId;
     use crate::system::DisplayMode;
     use crate::ui::Tab;
 
@@ -112,6 +202,32 @@ camera = "orbit"
 [stages.A.looks.Demo.environments.Room]
 sky_strength = 0.625
 [stages.B]
+suite = "Other"
+"#;
+
+    const PARTIAL: &str = r#"
+version = 1
+[system]
+mode = "windowed"
+[ui]
+tab = "future_tab"
+[stages]
+B = true
+[stages.A]
+suite = "Demo"
+[stages.A.gaze]
+strength = "strong"
+[stages.A.view]
+locked = true
+[stages.A.suites.Demo]
+skin = "formal"
+[stages.A.suites.Broken]
+skin = 42
+[stages.A.looks.Demo.environments.Room]
+sky_strength = 0.625
+[stages.A.looks.Broken]
+tonemapping = "future_curve"
+[stages.C]
 suite = "Other"
 "#;
 
@@ -143,7 +259,7 @@ suite = "Other"
         let fixture = Fixture::new("round-trip", LEGACY);
         let path = fixture.path();
         let loaded = load(&path);
-        assert!(loaded.problem.is_none(), "{:?}", loaded.problem);
+        assert!(loaded.problems.is_empty(), "{:?}", loaded.problems);
         let state = loaded.state;
         assert_eq!(state.system.mode, DisplayMode::Windowed);
         assert_eq!(state.ui.tab, Tab::Look);
@@ -158,7 +274,7 @@ suite = "Other"
         let doc: toml::Table = toml::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(doc["version"].as_integer(), Some(STATE_VERSION));
         let again = load(&path);
-        assert!(again.problem.is_none(), "{:?}", again.problem);
+        assert!(again.problems.is_empty(), "{:?}", again.problems);
         assert_eq!(again.state, state);
     }
 
@@ -174,8 +290,33 @@ suite = "Other"
             let loaded = load(&path);
             assert!(!loaded.writable);
             assert_eq!(loaded.state, SavedState::default());
-            assert!(loaded.problem.unwrap().contains(diagnostic));
+            assert!(loaded.problems[0].contains(diagnostic));
             assert_eq!(fs::read_to_string(&path).unwrap(), source);
         }
+    }
+
+    #[test]
+    fn corrupt_sections_leave_other_settings_and_suite_memories_intact() {
+        let fixture = Fixture::new("partial", PARTIAL);
+        let path = fixture.path();
+        let loaded = load(&path);
+        assert!(!loaded.writable);
+        assert_eq!(loaded.state.system.mode, DisplayMode::Windowed);
+        assert_eq!(loaded.state.ui, UiState::default());
+        let stages = &loaded.state.stages.0;
+        assert_eq!(stages.len(), 2);
+        let stage = &stages[&StageId::FIRST];
+        assert_eq!(stage.suite.as_deref(), Some("Demo"));
+        assert_eq!(stage.gaze, crate::stage::GazeSettings::default());
+        assert!(stage.view.locked);
+        assert_eq!(stage.suites.len(), 1);
+        assert_eq!(stage.suites["Demo"].skin.as_deref(), Some("formal"));
+        assert_eq!(stage.looks.len(), 1);
+        assert_eq!(stage.looks["Demo"].environments["Room"].sky_strength, Some(0.625));
+        assert_eq!(stages[&StageId::new(2).unwrap()].suite.as_deref(), Some("Other"));
+        for location in ["ui", "stages.A.gaze", "stages.A.suites", "stages.A.looks", "stages.B"] {
+            assert!(loaded.problems.iter().any(|problem| problem.contains(location)));
+        }
+        assert_eq!(fs::read_to_string(&path).unwrap(), PARTIAL);
     }
 }

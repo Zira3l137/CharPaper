@@ -30,7 +30,7 @@ impl Plugin for StatePlugin {
             path: self.path.clone(),
             saved: self.loaded.state.clone(),
             unsaved: None,
-            problem: self.loaded.problem.clone(),
+            problems: self.loaded.problems.clone(),
             write_failed: false,
         })
         .add_systems(Startup, report_problem);
@@ -61,13 +61,13 @@ struct StateFile {
     saved: SavedState,
     // A change not on disk yet, and when it was made.
     unsaved: Option<(SavedState, Duration)>,
-    problem: Option<String>,
+    problems: Vec<String>,
     write_failed: bool,
 }
 
 fn report_problem(mut file: ResMut<StateFile>) {
-    if let Some(problem) = file.problem.take() {
-        warn!("{problem}");
+    for problem in std::mem::take(&mut file.problems) {
+        warn!("{}: {problem}", file.path.display());
     }
 }
 
