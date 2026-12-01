@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 use serde::Serialize;
 
-use crate::layout::Look;
+use crate::look::Look;
 use crate::manifest::BackgroundBlur;
 use crate::manifest::Tonemapping;
 use crate::manifest::legacy_strength;

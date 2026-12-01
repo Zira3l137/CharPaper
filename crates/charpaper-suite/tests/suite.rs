@@ -12,8 +12,10 @@ use charpaper_suite::ClipMode;
 use charpaper_suite::EyeKind;
 use charpaper_suite::LookEdits;
 use charpaper_suite::Post;
+use charpaper_suite::ResolvedLook;
 use charpaper_suite::Suite;
 use charpaper_suite::SuiteError;
+use charpaper_suite::Tonemapping;
 use charpaper_suite::Trigger;
 
 const ACCESSORS: &str = r#""buffers": [{"uri": "unused.bin", "byteLength": 64}],
@@ -405,6 +407,36 @@ fn omitted_look_settings_stay_implicit() {
     assert_eq!(look.post, Post::default());
     assert!(look.environments.is_empty());
     assert!(LookEdits::between(&look, &look).is_empty());
+    for environment in [None, Some("missing")] {
+        assert_eq!(
+            ResolvedLook::new(&look, environment),
+            ResolvedLook {
+                tonemapping: Tonemapping::TonyMcMapface,
+                bloom: 0.0,
+                bloom_threshold: 1.0,
+                chromatic_aberration: 0.0,
+                vignette: 0.0,
+                vignette_size: 1.0,
+                vignette_falloff: 2.0,
+                vignette_roundness: 1.0,
+                vignette_color: [0.0; 3],
+                grain: 0.0,
+                grain_size: 1.5,
+                warmth: 0.0,
+                tint: 0.0,
+                saturation: 1.0,
+                contrast: 1.0,
+                lut_strength: 1.0,
+                sky_strength: 1.0,
+                shadows: true,
+                exposure: 0.0,
+                sky_rotation_deg: 0.0,
+                background: 1.0,
+                background_blur: 0.0,
+                sun_follows_sky: true,
+            }
+        );
+    }
 }
 
 #[test]
@@ -426,6 +458,10 @@ shadows = true
     assert_eq!(author.post.exposure, Some(-1.0));
     assert_eq!(author.environment("room").exposure, Some(2.0));
     assert_eq!(author.environment("room").strength(), Some(0.75));
+    assert_eq!(ResolvedLook::new(&author, Some("stage")).exposure, -1.0);
+    let author_room = ResolvedLook::new(&author, Some("room"));
+    assert_eq!(author_room.exposure, 2.0);
+    assert_eq!(author_room.sky_strength, 0.75);
 
     let mut edited = author.clone();
     edited.post.exposure = Some(1.0);
@@ -449,6 +485,14 @@ shadows = true
     assert_eq!(room.strength(), Some(0.0));
     assert_eq!(room.background, Some(0.6));
     assert!(updated_author.environment("stage").exposure.is_none());
+
+    let room = ResolvedLook::new(&updated_author, Some("room"));
+    assert_eq!(room.exposure, 0.0);
+    assert_eq!(room.bloom, 0.4);
+    assert!(!room.shadows);
+    assert_eq!(room.sky_strength, 0.0);
+    assert_eq!(room.background, 0.6);
+    assert_eq!(ResolvedLook::new(&updated_author, Some("stage")).exposure, 1.0);
 }
 
 #[test]

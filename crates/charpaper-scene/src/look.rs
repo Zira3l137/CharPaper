@@ -18,6 +18,7 @@ use charpaper_settings::Graphics;
 use charpaper_suite::GradingSection;
 use charpaper_suite::Look;
 use charpaper_suite::LookEdits;
+pub use charpaper_suite::ResolvedLook as Resolved;
 use charpaper_suite::Suite;
 use charpaper_suite::Tonemapping as SuiteTonemapping;
 
@@ -57,21 +58,11 @@ impl Plugin for LookPlugin {
     }
 }
 
-pub const DEFAULT_TONEMAPPING: SuiteTonemapping = SuiteTonemapping::TonyMcMapface;
-pub const DEFAULT_EXPOSURE: f32 = 0.0;
-pub const DEFAULT_BLOOM: f32 = 0.0;
-pub const DEFAULT_BLOOM_THRESHOLD: f32 = 1.0;
 // Light a little under the threshold glows a little, so the glow has no hard edge.
 const BLOOM_SOFTNESS: f32 = 0.5;
 // The tone contrast turns around, in linear light: what Blender's and most grading tools call
 // middle gray.
 const MIDDLE_GRAY: f32 = 0.18;
-pub const DEFAULT_CHROMATIC_ABERRATION: f32 = 0.0;
-pub const DEFAULT_SKY_STRENGTH: f32 = 1.0;
-pub const DEFAULT_SHADOWS: bool = true;
-pub const DEFAULT_SUN_FOLLOWS_SKY: bool = true;
-pub const DEFAULT_SKY_ROTATION_DEG: f32 = 0.0;
-pub const DEFAULT_BACKGROUND: f32 = 1.0;
 
 #[derive(Component, Deref, DerefMut, Clone, Debug, Default)]
 pub struct ActiveLook(pub Look);
@@ -129,61 +120,6 @@ fn restore_look(
     };
     look.0 = suite.look();
     info!("the look of suite {:?} is the author's again", suite.name);
-}
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Resolved {
-    pub tonemapping: SuiteTonemapping,
-    pub bloom: f32,
-    pub bloom_threshold: f32,
-    pub chromatic_aberration: f32,
-    pub vignette: f32,
-    pub vignette_size: f32,
-    pub grain: f32,
-    pub grain_size: f32,
-    pub warmth: f32,
-    pub tint: f32,
-    pub saturation: f32,
-    pub contrast: f32,
-    pub lut_strength: f32,
-    pub sky_strength: f32,
-    pub shadows: bool,
-    pub exposure: f32,
-    pub sky_rotation_deg: f32,
-    pub background: f32,
-    pub background_blur: f32,
-    pub sun_follows_sky: bool,
-}
-
-impl Resolved {
-    pub fn new(look: &Look, environment: Option<&str>) -> Self {
-        let entry = environment.map(|name| look.environment(name)).unwrap_or_default();
-        Self {
-            tonemapping: look.post.tonemapping.unwrap_or(DEFAULT_TONEMAPPING),
-            bloom: look.post.bloom.unwrap_or(DEFAULT_BLOOM),
-            bloom_threshold: look.post.bloom_threshold.unwrap_or(DEFAULT_BLOOM_THRESHOLD),
-            chromatic_aberration: look
-                .post
-                .chromatic_aberration
-                .unwrap_or(DEFAULT_CHROMATIC_ABERRATION),
-            vignette: look.post.vignette.intensity(),
-            vignette_size: look.post.vignette.size(),
-            grain: look.post.grain.intensity(),
-            grain_size: look.post.grain.size(),
-            warmth: look.post.grading.warmth(),
-            tint: look.post.grading.tint(),
-            saturation: look.post.grading.saturation(),
-            contrast: look.post.grading.contrast(),
-            lut_strength: look.post.lut.strength(),
-            sky_strength: entry.strength().unwrap_or(DEFAULT_SKY_STRENGTH),
-            shadows: entry.shadows.unwrap_or(DEFAULT_SHADOWS),
-            exposure: entry.exposure.or(look.post.exposure).unwrap_or(DEFAULT_EXPOSURE),
-            sky_rotation_deg: entry.sky_rotation_deg.unwrap_or(DEFAULT_SKY_ROTATION_DEG),
-            background: entry.background.unwrap_or(DEFAULT_BACKGROUND),
-            background_blur: entry.background_blur.unwrap_or_default().0,
-            sun_follows_sky: entry.sun_follows_sky.unwrap_or(DEFAULT_SUN_FOLLOWS_SKY),
-        }
-    }
 }
 
 // As a Point Mapping node turns Blender's Environment Texture: it samples the sky turned by

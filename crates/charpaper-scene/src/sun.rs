@@ -18,7 +18,6 @@ use bevy::transform::TransformSystems;
 
 use crate::environment::ShownEnvironment;
 use crate::look::ActiveLook;
-use crate::look::DEFAULT_SUN_FOLLOWS_SKY;
 use crate::look::LightTree;
 use crate::look::Resolved;
 use crate::look::sky_turn;
@@ -112,7 +111,8 @@ fn follow_sky_sun(
         };
         let name = shown.name.as_deref();
         let follows = look
-            .map_or(DEFAULT_SUN_FOLLOWS_SKY, |look| Resolved::new(&look.0, name).sun_follows_sky);
+            .map_or_else(Resolved::default, |look| Resolved::new(&look.0, name))
+            .sun_follows_sky;
         let sky = skies.iter().find(|&(camera, _)| stage_of.get(camera) == Some(stage));
         // Nothing until the sky is searched, so the sun doesn't jump once it's found.
         let aim = sky.filter(|_| follows).and_then(|(_, sky)| {

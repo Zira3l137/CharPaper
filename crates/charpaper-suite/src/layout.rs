@@ -13,6 +13,7 @@ use tracing::warn;
 use crate::document::read_document_in;
 use crate::error::SuiteError;
 use crate::files::SuiteFiles;
+use crate::look::Look;
 use crate::manifest::Aim;
 use crate::manifest::Camera;
 use crate::manifest::CameraEntry;
@@ -212,18 +213,6 @@ impl Environment {
 
     pub fn sky(&self) -> Option<&Path> {
         self.skybox.as_deref().or(self.specular.as_deref())
-    }
-}
-
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct Look {
-    pub post: Post,
-    pub environments: BTreeMap<String, EnvironmentEntry>,
-}
-
-impl Look {
-    pub fn environment(&self, name: &str) -> EnvironmentEntry {
-        self.environments.get(name).cloned().unwrap_or_default()
     }
 }
 
