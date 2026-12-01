@@ -10,6 +10,8 @@ use charpaper_suite::Axis;
 use charpaper_suite::ChainCursor;
 use charpaper_suite::ClipMode;
 use charpaper_suite::EyeKind;
+use charpaper_suite::LookEdits;
+use charpaper_suite::Post;
 use charpaper_suite::Suite;
 use charpaper_suite::SuiteError;
 use charpaper_suite::Trigger;
@@ -394,6 +396,59 @@ fn luts_are_found_and_none_is_a_reserved_name() {
 
     fixture.write("luts/none.cube", "LUT_1D_SIZE 2\n0 0 0\n1 1 1\n");
     assert!(fixture.load().unwrap_err().to_string().contains("LUT \"none\" uses a reserved name"));
+}
+
+#[test]
+fn omitted_look_settings_stay_implicit() {
+    let suite = Fixture::new("look-defaults", "schema = 2").load().unwrap();
+    let look = suite.look();
+    assert_eq!(look.post, Post::default());
+    assert!(look.environments.is_empty());
+    assert!(LookEdits::between(&look, &look).is_empty());
+}
+
+#[test]
+fn saved_look_edits_override_only_the_edited_fields() {
+    let fixture = Fixture::new(
+        "look-edits",
+        r#"schema = 2
+[post]
+exposure = -1.0
+bloom = 0.2
+[environments.room]
+exposure = 2.0
+brightness = 750.0
+shadows = true
+"#,
+    );
+    fixture.write("environment/room.gltf", lit_scene());
+    let author = fixture.load().unwrap().look();
+    assert_eq!(author.post.exposure, Some(-1.0));
+    assert_eq!(author.environment("room").exposure, Some(2.0));
+    assert_eq!(author.environment("room").strength(), Some(0.75));
+
+    let mut edited = author.clone();
+    edited.post.exposure = Some(1.0);
+    let room = edited.environments.get_mut("room").unwrap();
+    room.exposure = Some(0.0);
+    room.shadows = Some(false);
+    room.sky_strength = Some(0.0);
+
+    let saved = toml::to_string(&LookEdits::between(&author, &edited)).unwrap();
+    let restored: LookEdits = toml::from_str(&saved).unwrap();
+    let mut updated_author = author;
+    updated_author.post.bloom = Some(0.4);
+    updated_author.environments.get_mut("room").unwrap().background = Some(0.6);
+    restored.apply(&mut updated_author);
+
+    assert_eq!(updated_author.post.exposure, Some(1.0));
+    assert_eq!(updated_author.post.bloom, Some(0.4));
+    let room = updated_author.environment("room");
+    assert_eq!(room.exposure, Some(0.0));
+    assert_eq!(room.shadows, Some(false));
+    assert_eq!(room.strength(), Some(0.0));
+    assert_eq!(room.background, Some(0.6));
+    assert!(updated_author.environment("stage").exposure.is_none());
 }
 
 #[test]
