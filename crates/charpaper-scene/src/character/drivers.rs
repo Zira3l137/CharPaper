@@ -41,6 +41,9 @@ use crate::character::SkinObjects;
 use crate::stage::StageOf;
 use crate::suite::ActiveSuite;
 
+#[cfg(test)]
+mod tests;
+
 // How far a value may be from Blender's at rest before it's reported: radians for angles,
 // meters for lengths.
 const TOLERANCE: f32 = 0.01;
@@ -202,6 +205,22 @@ pub(crate) fn keep_rest_pose(
     if !armatures.contains(armature) {
         return;
     }
+    commands.entity(armature).insert(capture_rest_pose(
+        armature,
+        &children,
+        &parents,
+        &names,
+        &transforms,
+    ));
+}
+
+fn capture_rest_pose(
+    armature: Entity,
+    children: &Query<&Children>,
+    parents: &Query<&ChildOf>,
+    names: &Query<&Name>,
+    transforms: &Query<&Transform>,
+) -> BoneRest {
     let mut poses: HashMap<Entity, Affine3A> = HashMap::new();
     let mut rest = BoneRest::default();
     for node in children.iter_descendants(armature) {
@@ -213,7 +232,7 @@ pub(crate) fn keep_rest_pose(
             rest.0.insert(name.to_string(), RestNode { entity: node, local, root });
         }
     }
-    commands.entity(armature).insert(rest);
+    rest
 }
 
 // Once the worn skin's objects are known, which is after it has been bound to the armature.
