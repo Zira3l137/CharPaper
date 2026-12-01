@@ -19,8 +19,8 @@ use charpaper_settings::Volumes;
 const SETTLE: Duration = Duration::from_secs(1);
 const RETRY_DELAY: Duration = Duration::from_secs(5);
 
-// Saved once changes settle rather than on exit: a logoff, shutdown or killed process never
-// runs Bevy's exit path.
+// Save settled changes during the run as well as on normal exit, since abrupt termination
+// can skip Bevy's exit systems.
 pub struct StatePlugin {
     pub path: PathBuf,
     pub loaded: Loaded,

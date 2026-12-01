@@ -178,11 +178,33 @@ fn decode<T: DeserializeOwned>(
 pub fn write(path: &Path, state: &SavedState) -> io::Result<Option<PathBuf>> {
     let document = StateDocument { version: STATE_VERSION, state };
     let text = toml::to_string_pretty(&document).map_err(io::Error::other)?;
-    let backup = backup_invalid_state(path)?;
-    let temporary = path.with_extension("toml.tmp");
-    fs::write(&temporary, text)?;
-    fs::rename(&temporary, path)?;
-    Ok(backup)
+    let (temporary, mut file) = create_temporary(path)?;
+    let written = file.write_all(text.as_bytes()).and_then(|()| file.sync_all());
+    drop(file);
+
+    let saved = written.and_then(|()| {
+        let backup = backup_invalid_state(path)?;
+        fs::rename(&temporary, path)?;
+        Ok(backup)
+    });
+    if saved.is_err() {
+        let _ = fs::remove_file(temporary);
+    }
+    saved
+}
+
+fn create_temporary(path: &Path) -> io::Result<(PathBuf, File)> {
+    let pid = std::process::id();
+    let mut number = 0u64;
+    loop {
+        let mut name = path.as_os_str().to_owned();
+        name.push(format!(".tmp.{pid}.{number}"));
+        let temporary = PathBuf::from(name);
+        match File::create_new(&temporary) {
+            Err(err) if err.kind() == io::ErrorKind::AlreadyExists => number += 1,
+            result => return result.map(|file| (temporary, file)),
+        }
+    }
 }
 
 fn backup_invalid_state(path: &Path) -> io::Result<Option<PathBuf>> {
@@ -349,6 +371,7 @@ suite = "Other"
             assert!(loaded.problems[0].contains(diagnostic));
             assert_eq!(write(&path, &loaded.state).unwrap_err().kind(), io::ErrorKind::InvalidData);
             assert_eq!(fs::read_to_string(&path).unwrap(), source);
+            assert_eq!(fs::read_dir(&fixture.0).unwrap().count(), 1);
         }
     }
 
@@ -402,5 +425,21 @@ suite = "Other"
         let second = backup_invalid_state(&path).unwrap().unwrap();
         assert_eq!(first, second);
         assert_eq!(fs::read(&first).unwrap(), PARTIAL.as_bytes());
+    }
+
+    #[test]
+    fn replacement_keeps_an_existing_temporary_file_and_cleans_up_its_own() {
+        let fixture = Fixture::new("stale-temporary", LEGACY);
+        let path = fixture.path();
+        let (earlier, mut file) = create_temporary(&path).unwrap();
+        file.write_all(b"an interrupted save").unwrap();
+        drop(file);
+
+        let mut state = load(&path).state;
+        state.audio.muted = true;
+        assert!(write(&path, &state).unwrap().is_none());
+        assert_eq!(load(&path).state, state);
+        assert_eq!(fs::read(&earlier).unwrap(), b"an interrupted save");
+        assert_eq!(fs::read_dir(&fixture.0).unwrap().count(), 2);
     }
 }
