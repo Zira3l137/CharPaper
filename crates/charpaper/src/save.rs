@@ -33,23 +33,25 @@ impl Plugin for StatePlugin {
             problem: self.loaded.problem.clone(),
             write_failed: false,
         })
-        .add_systems(Startup, report_problem)
-        .add_systems(
-            Last,
-            (
-                note_change.run_if(
-                    stage_memory_changed
-                        .or_eager(resource_changed::<SystemSettings>)
-                        .or_eager(resource_changed::<UiState>)
-                        .or_eager(resource_changed::<RenderSettings>)
-                        .or_eager(resource_changed::<ScreenSettings>)
-                        .or_eager(resource_changed::<Volumes>)
-                        .or_eager(resource_changed::<Hearing>),
-                ),
-                save_settled,
-            )
-                .chain(),
-        );
+        .add_systems(Startup, report_problem);
+        if self.loaded.writable {
+            app.add_systems(
+                Last,
+                (
+                    note_change.run_if(
+                        stage_memory_changed
+                            .or_eager(resource_changed::<SystemSettings>)
+                            .or_eager(resource_changed::<UiState>)
+                            .or_eager(resource_changed::<RenderSettings>)
+                            .or_eager(resource_changed::<ScreenSettings>)
+                            .or_eager(resource_changed::<Volumes>)
+                            .or_eager(resource_changed::<Hearing>),
+                    ),
+                    save_settled,
+                )
+                    .chain(),
+            );
+        }
     }
 }
 

@@ -14,6 +14,7 @@ use crate::system::SystemSettings;
 use crate::ui::UiState;
 
 pub const STATE_FILE: &str = "state.toml";
+const STATE_VERSION: i64 = 1;
 
 // Everything state.toml holds. The app inserts each part as a resource at startup.
 #[derive(Serialize, Deserialize, Default, Debug, Clone, PartialEq)]
@@ -33,36 +34,55 @@ pub struct SavedState {
 pub struct Loaded {
     pub state: SavedState,
     pub problem: Option<String>,
+    pub writable: bool,
+}
+
+#[derive(Serialize)]
+struct StateDocument<'a> {
+    version: i64,
+    #[serde(flatten)]
+    state: &'a SavedState,
+}
+
+fn read_document(text: &str) -> Result<toml::Table, String> {
+    let mut document =
+        toml::from_str::<toml::Table>(text).map_err(|e| format!("invalid TOML ({e})"))?;
+    match document.remove("version") {
+        // Before versioning the state had the same fields at the top level.
+        None | Some(toml::Value::Integer(STATE_VERSION)) => Ok(document),
+        Some(toml::Value::Integer(version)) => {
+            Err(format!("settings version {version} is unsupported by this build"))
+        }
+        Some(_) => Err("settings version must be an integer".into()),
+    }
 }
 
 pub fn load(path: &Path) -> Loaded {
-    let fresh = |problem: String| Loaded { state: SavedState::default(), problem: Some(problem) };
+    let read_only = |problem: String| Loaded {
+        state: SavedState::default(),
+        problem: Some(format!(
+            "cannot load {}: {problem}; using defaults with saving disabled",
+            path.display()
+        )),
+        writable: false,
+    };
     let text = match fs::read_to_string(path) {
         Ok(text) => text,
         Err(err) if err.kind() == io::ErrorKind::NotFound => {
-            return Loaded { state: SavedState::default(), problem: None };
+            return Loaded { state: SavedState::default(), problem: None, writable: true };
         }
-        Err(err) => return fresh(format!("cannot read {}: {err}; starting fresh", path.display())),
+        Err(err) => return read_only(err.to_string()),
     };
-    match toml::from_str::<SavedState>(&text) {
-        Ok(state) => Loaded { state, problem: None },
-        Err(err) => {
-            // Moved aside rather than overwritten, in case it was edited by hand.
-            let aside = path.with_extension("toml.bad");
-            let moved = fs::rename(path, &aside).is_ok();
-            let fate = if moved {
-                format!("moved it to {}", aside.display())
-            } else {
-                "ignored it".into()
-            };
-            fresh(format!("{} is not valid ({err}); {fate} and started fresh", path.display()))
-        }
+    match read_document(&text).and_then(|doc| doc.try_into().map_err(|e| e.to_string())) {
+        Ok(state) => Loaded { state, problem: None, writable: true },
+        Err(problem) => read_only(problem),
     }
 }
 
 // Written to a temporary file and renamed, so a crash mid-write can't truncate it.
 pub fn write(path: &Path, state: &SavedState) -> io::Result<()> {
-    let text = toml::to_string_pretty(state).map_err(io::Error::other)?;
+    let document = StateDocument { version: STATE_VERSION, state };
+    let text = toml::to_string_pretty(&document).map_err(io::Error::other)?;
     let temporary = path.with_extension("toml.tmp");
     fs::write(&temporary, text)?;
     fs::rename(&temporary, path)
@@ -135,8 +155,27 @@ suite = "Other"
         assert_eq!(stage.looks["Demo"].environments["Room"].sky_strength, Some(0.625));
         assert_eq!(state.stages.0[&StageId::new(1).unwrap()].suite.as_deref(), Some("Other"));
         write(&path, &state).unwrap();
+        let doc: toml::Table = toml::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(doc["version"].as_integer(), Some(STATE_VERSION));
         let again = load(&path);
         assert!(again.problem.is_none(), "{:?}", again.problem);
         assert_eq!(again.state, state);
+    }
+
+    #[test]
+    fn unsupported_versions_and_bad_syntax_are_read_only() {
+        for (name, source, diagnostic) in [
+            ("newer", "version = 2\n[ui]\ntab = 'look'\n", "version 2 is unsupported"),
+            ("bad-version", "version = '1'\n", "version must be an integer"),
+            ("syntax", "[ui\ntab = 'look'\n", "invalid TOML"),
+        ] {
+            let fixture = Fixture::new(name, source);
+            let path = fixture.path();
+            let loaded = load(&path);
+            assert!(!loaded.writable);
+            assert_eq!(loaded.state, SavedState::default());
+            assert!(loaded.problem.unwrap().contains(diagnostic));
+            assert_eq!(fs::read_to_string(&path).unwrap(), source);
+        }
     }
 }
