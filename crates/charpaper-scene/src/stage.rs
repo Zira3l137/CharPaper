@@ -6,6 +6,8 @@ use bevy::app::PropagateSet;
 use bevy::camera::visibility::RenderLayers;
 use bevy::camera::visibility::VisibilitySystems;
 use bevy::ecs::component::Mutable;
+use bevy::ecs::query::QueryData;
+use bevy::ecs::query::QueryItem;
 use bevy::ecs::system::SystemParam;
 use bevy::light::cluster::GlobalClusterSettings;
 use bevy::prelude::*;
@@ -172,54 +174,41 @@ fn remember_stage(
     mut seeds: ResMut<StageSeeds>,
 ) {
     if let Ok(memory) = stages.get(removed.entity) {
-        seeds.0.insert(memory.0.0, seed_of(memory));
+        seeds.0.insert(memory.key.0, seed_of(memory));
     }
 }
 
-type StageMemory = (
-    &'static StageKey,
-    &'static CharacterState,
-    &'static GazeSettings,
-    &'static ViewSettings,
-    &'static MusicSettings,
-    &'static PhysicsSettings,
-    &'static ShownOrbit,
-    &'static Remembered,
-    &'static EditedLooks,
-    &'static Graphics,
-    Option<(&'static ActiveSuite, &'static ActiveLook)>,
-);
+#[derive(QueryData)]
+struct StageMemory {
+    key: &'static StageKey,
+    state: &'static CharacterState,
+    gaze: &'static GazeSettings,
+    view: &'static ViewSettings,
+    music: &'static MusicSettings,
+    physics: &'static PhysicsSettings,
+    orbit: &'static ShownOrbit,
+    remembered: &'static Remembered,
+    edited: &'static EditedLooks,
+    graphics: &'static Graphics,
+    shown: Option<(&'static ActiveSuite, &'static ActiveLook)>,
+}
 
-fn seed_of(
-    (_, state, gaze, view, music, physics, orbit, remembered, edited, graphics, shown): (
-        &StageKey,
-        &CharacterState,
-        &GazeSettings,
-        &ViewSettings,
-        &MusicSettings,
-        &PhysicsSettings,
-        &ShownOrbit,
-        &Remembered,
-        &EditedLooks,
-        &Graphics,
-        Option<(&ActiveSuite, &ActiveLook)>,
-    ),
-) -> StageSeed {
-    let mut suites = remembered.0.clone();
-    let mut looks = EditedLooks(edited.0.clone());
-    if let Some((suite, look)) = shown {
-        suites.entry(suite.folder()).or_default().merge(picks_of(state, orbit));
+fn seed_of(memory: QueryItem<'_, '_, StageMemory>) -> StageSeed {
+    let mut suites = memory.remembered.0.clone();
+    let mut looks = EditedLooks(memory.edited.0.clone());
+    if let Some((suite, look)) = memory.shown {
+        suites.entry(suite.folder()).or_default().merge(picks_of(memory.state, memory.orbit));
         looks.keep(suite, look);
     }
     StageSeed {
-        suite: state.suite.clone(),
-        gaze: gaze.clone(),
-        view: view.clone(),
-        music: music.clone(),
-        physics: physics.clone(),
+        suite: memory.state.suite.clone(),
+        gaze: memory.gaze.clone(),
+        view: memory.view.clone(),
+        music: memory.music.clone(),
+        physics: memory.physics.clone(),
         suites,
         looks: looks.0,
-        graphics: graphics.clone(),
+        graphics: memory.graphics.clone(),
     }
 }
 
@@ -234,7 +223,7 @@ impl StageMemories<'_, '_> {
     pub fn all(&self) -> StageSeeds {
         let mut all = self.seeds.clone();
         for memory in &self.stages {
-            all.0.insert(memory.0.0, seed_of(memory));
+            all.0.insert(memory.key.0, seed_of(memory));
         }
         all
     }
