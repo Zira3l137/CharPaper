@@ -340,3 +340,110 @@ pub fn focused_has<T: Component>(
 ) -> bool {
     focused.0.is_some_and(|stage| stages.contains(stage))
 }
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::path::PathBuf;
+
+    use charpaper_settings::SavedState;
+
+    use super::*;
+    use crate::suite::switch_suite;
+
+    struct Suites(PathBuf);
+
+    impl Suites {
+        fn new() -> Self {
+            let root =
+                std::env::temp_dir().join(format!("charpaper-stage-memory-{}", std::process::id()));
+            for name in ["Demo", "Other"] {
+                let folder = root.join(name);
+                fs::create_dir_all(&folder).unwrap();
+                fs::write(folder.join("suite.toml"), "schema = 2\n").unwrap();
+                fs::write(
+                    folder.join("model.gltf"),
+                    r#"{"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],
+                       "nodes":[{"name":"Armature"}]}"#,
+                )
+                .unwrap();
+            }
+            Self(root)
+        }
+
+        fn app(&self, seeds: StageSeeds) -> App {
+            let mut app = App::new();
+            app.insert_resource(SceneConfig { characters_dir: self.0.clone(), ..default() })
+                .insert_resource(AvailableSuites(vec!["Demo".into(), "Other".into()]))
+                .insert_resource(seeds)
+                .add_observer(remember_stage)
+                .add_systems(PreUpdate, sync_stages)
+                .add_systems(Update, switch_suite);
+            app
+        }
+    }
+
+    impl Drop for Suites {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn only_stage(app: &mut App) -> Entity {
+        let world = app.world_mut();
+        world.query_filtered::<Entity, With<Stage>>().single(world).unwrap()
+    }
+
+    fn memories(app: &mut App) -> StageSeeds {
+        app.world_mut().run_system_cached(|stages: StageMemories| stages.all()).unwrap()
+    }
+
+    #[test]
+    fn suite_and_stage_memories_survive_a_switch_disconnect_and_restart() {
+        let suites = Suites::new();
+        let disconnected = StageId::new(1).unwrap();
+        let saved_disconnected = StageSeed { suite: Some("Demo".into()), ..default() };
+        let mut seeds = StageSeeds::default();
+        seeds.0.insert(disconnected, saved_disconnected.clone());
+        let mut app = suites.app(seeds);
+
+        let screen = app.world_mut().spawn(ShowsStage(StageId::FIRST)).id();
+        app.update();
+        let stage = only_stage(&mut app);
+        assert_eq!(app.world().get::<ActiveSuite>(stage).unwrap().folder(), "Demo");
+        app.world_mut().get_mut::<CharacterState>(stage).unwrap().skin = Some("formal".into());
+        app.world_mut().get_mut::<ActiveLook>(stage).unwrap().post.exposure = Some(0.5);
+
+        app.world_mut().get_mut::<CharacterState>(stage).unwrap().suite = Some("Other".into());
+        app.update();
+        assert_eq!(app.world().get::<ActiveSuite>(stage).unwrap().folder(), "Other");
+        app.world_mut().get_mut::<CharacterState>(stage).unwrap().skin = Some("casual".into());
+        app.world_mut().get_mut::<ActiveLook>(stage).unwrap().post.exposure = Some(0.75);
+        app.world_mut().get_mut::<ViewSettings>(stage).unwrap().locked = true;
+
+        let running = memories(&mut app);
+        let first = &running.0[&StageId::FIRST];
+        assert_eq!(first.suites["Demo"].skin.as_deref(), Some("formal"));
+        assert_eq!(first.suites["Other"].skin.as_deref(), Some("casual"));
+        assert_eq!(running.0[&disconnected], saved_disconnected);
+
+        app.world_mut().despawn(screen);
+        app.update();
+        assert!(app.world().get_entity(stage).is_err());
+        assert_eq!(memories(&mut app), running);
+
+        let path = suites.0.join(charpaper_settings::STATE_FILE);
+        let state = SavedState { stages: running.clone(), ..default() };
+        assert!(charpaper_settings::write(&path, &state).unwrap().is_none());
+        let loaded = charpaper_settings::load(&path);
+        assert_eq!(loaded.state, state);
+        let mut restarted = suites.app(loaded.state.stages);
+        restarted.world_mut().spawn(ShowsStage(StageId::FIRST));
+        restarted.update();
+        let stage = only_stage(&mut restarted);
+        assert_eq!(restarted.world().get::<ActiveSuite>(stage).unwrap().folder(), "Other");
+        assert_eq!(restarted.world().get::<ActiveLook>(stage).unwrap().post.exposure, Some(0.75));
+        assert!(restarted.world().get::<ViewSettings>(stage).unwrap().locked);
+        assert_eq!(memories(&mut restarted), running);
+    }
+}

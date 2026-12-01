@@ -59,3 +59,44 @@ impl SavedResources<'_> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::StageId;
+    use crate::StageSeed;
+    use crate::Tab;
+
+    #[derive(Resource, Default)]
+    struct Snapshots(Vec<SavedState>);
+
+    #[test]
+    fn installed_resources_are_captured_only_after_a_change() {
+        let mut state = SavedState::default();
+        state.ui.tab = Tab::Sound;
+        state.audio.master = 0.75;
+        state
+            .stages
+            .0
+            .insert(StageId::FIRST, StageSeed { suite: Some("Demo".into()), ..default() });
+        let mut app = App::new();
+        state.clone().install(&mut app);
+        let capture =
+            |settings: SavedResources, stages: Res<StageSeeds>, mut seen: ResMut<Snapshots>| {
+                seen.0.push(settings.snapshot(stages.clone()));
+            };
+        app.init_resource::<Snapshots>()
+            .add_systems(Update, capture.run_if(saved_resources_changed));
+
+        app.update();
+        app.update();
+        assert_eq!(app.world().resource::<Snapshots>().0, [state.clone()]);
+
+        app.world_mut().resource_mut::<Hearing>().follow_cursor = true;
+        app.update();
+        let seen = &app.world().resource::<Snapshots>().0;
+        assert_eq!(seen.len(), 2);
+        state.hearing.follow_cursor = true;
+        assert_eq!(seen[1], state);
+    }
+}
