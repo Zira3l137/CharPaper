@@ -112,7 +112,10 @@ fn save_settled(
     };
 
     match charpaper_settings::write(&file.path, &state) {
-        Ok(()) => {
+        Ok(backup) => {
+            if let Some(backup) = backup {
+                warn!("kept the original settings in {}", backup.display());
+            }
             debug!("saved choices to {}", file.path.display());
             file.write_failed = false;
         }

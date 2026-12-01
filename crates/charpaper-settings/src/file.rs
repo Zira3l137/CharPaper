@@ -1,7 +1,10 @@
 use std::collections::BTreeMap;
 use std::fs;
+use std::fs::File;
 use std::io;
+use std::io::Write;
 use std::path::Path;
+use std::path::PathBuf;
 
 use serde::Deserialize;
 use serde::Serialize;
@@ -82,11 +85,12 @@ pub fn load(path: &Path) -> Loaded {
     };
     let mut problems = Vec::new();
     let state = recover(document, &mut problems);
-    let writable = problems.is_empty();
-    if !writable {
-        problems.push("Recovered readable settings with saving disabled.".into());
+    if !problems.is_empty() {
+        problems.push(
+            "Recovered readable settings. The next save will back up the original file.".into(),
+        );
     }
-    Loaded { state, problems, writable }
+    Loaded { state, problems, writable: true }
 }
 
 fn recover(mut document: toml::Table, problems: &mut Vec<String>) -> SavedState {
@@ -170,19 +174,71 @@ fn decode<T: DeserializeOwned>(
         .ok()
 }
 
-// Written to a temporary file and renamed, so a crash mid-write can't truncate it.
-pub fn write(path: &Path, state: &SavedState) -> io::Result<()> {
+// A backup path is returned when the existing settings needed recovery.
+pub fn write(path: &Path, state: &SavedState) -> io::Result<Option<PathBuf>> {
     let document = StateDocument { version: STATE_VERSION, state };
     let text = toml::to_string_pretty(&document).map_err(io::Error::other)?;
+    let backup = backup_invalid_state(path)?;
     let temporary = path.with_extension("toml.tmp");
     fs::write(&temporary, text)?;
-    fs::rename(&temporary, path)
+    fs::rename(&temporary, path)?;
+    Ok(backup)
+}
+
+fn backup_invalid_state(path: &Path) -> io::Result<Option<PathBuf>> {
+    let original = match fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(err) => return Err(err),
+    };
+    let document = read_document(&original)
+        .map_err(|problem| io::Error::new(io::ErrorKind::InvalidData, problem))?;
+    if document.try_into::<SavedState>().is_ok() {
+        return Ok(None);
+    }
+    backup(path, original.as_bytes()).map(Some).map_err(|err| {
+        io::Error::new(err.kind(), format!("cannot back up the recovered settings ({err})"))
+    })
+}
+
+fn backup(path: &Path, bytes: &[u8]) -> io::Result<PathBuf> {
+    let mut base = path.as_os_str().to_owned();
+    base.push(".bad");
+    let mut number = 0u64;
+    loop {
+        let mut name = base.clone();
+        if number != 0 {
+            name.push(format!(".{number}"));
+        }
+        let path = PathBuf::from(name);
+        match File::create_new(&path) {
+            Ok(mut file) => {
+                if let Err(err) = file.write_all(bytes).and_then(|()| file.sync_all()) {
+                    drop(file);
+                    let _ = fs::remove_file(&path);
+                    return Err(err);
+                }
+                return Ok(path);
+            }
+            Err(err) if err.kind() == io::ErrorKind::AlreadyExists => {
+                if same_backup(&path, bytes) {
+                    return Ok(path);
+                }
+                number += 1;
+            }
+            Err(err) => return Err(err),
+        }
+    }
+}
+
+fn same_backup(path: &Path, original: &[u8]) -> bool {
+    fs::symlink_metadata(path)
+        .is_ok_and(|info| info.is_file() && info.len() == original.len() as u64)
+        && fs::read(path).is_ok_and(|bytes| bytes == original)
 }
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
-
     use super::*;
     use crate::system::DisplayMode;
     use crate::ui::Tab;
@@ -270,7 +326,7 @@ suite = "Other"
         assert_eq!(stage.suites["Demo"].camera.as_deref(), Some("orbit"));
         assert_eq!(stage.looks["Demo"].environments["Room"].sky_strength, Some(0.625));
         assert_eq!(state.stages.0[&StageId::new(1).unwrap()].suite.as_deref(), Some("Other"));
-        write(&path, &state).unwrap();
+        assert!(write(&path, &state).unwrap().is_none());
         let doc: toml::Table = toml::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(doc["version"].as_integer(), Some(STATE_VERSION));
         let again = load(&path);
@@ -291,6 +347,7 @@ suite = "Other"
             assert!(!loaded.writable);
             assert_eq!(loaded.state, SavedState::default());
             assert!(loaded.problems[0].contains(diagnostic));
+            assert_eq!(write(&path, &loaded.state).unwrap_err().kind(), io::ErrorKind::InvalidData);
             assert_eq!(fs::read_to_string(&path).unwrap(), source);
         }
     }
@@ -300,7 +357,7 @@ suite = "Other"
         let fixture = Fixture::new("partial", PARTIAL);
         let path = fixture.path();
         let loaded = load(&path);
-        assert!(!loaded.writable);
+        assert!(loaded.writable);
         assert_eq!(loaded.state.system.mode, DisplayMode::Windowed);
         assert_eq!(loaded.state.ui, UiState::default());
         let stages = &loaded.state.stages.0;
@@ -318,5 +375,32 @@ suite = "Other"
             assert!(loaded.problems.iter().any(|problem| problem.contains(location)));
         }
         assert_eq!(fs::read_to_string(&path).unwrap(), PARTIAL);
+    }
+
+    #[test]
+    fn saving_recovered_settings_keeps_the_original_and_any_older_backup() {
+        let fixture = Fixture::new("save-recovered", PARTIAL);
+        let path = fixture.path();
+        let old = path.with_extension("toml.bad");
+        fs::write(&old, LEGACY).unwrap();
+        let loaded = load(&path);
+
+        let backup = write(&path, &loaded.state).unwrap().unwrap();
+        assert_eq!(backup, path.with_extension("toml.bad.1"));
+        assert_eq!(fs::read(&backup).unwrap(), PARTIAL.as_bytes());
+        assert_eq!(fs::read(&old).unwrap(), LEGACY.as_bytes());
+        let again = load(&path);
+        assert!(again.problems.is_empty(), "{:?}", again.problems);
+        assert_eq!(again.state, loaded.state);
+    }
+
+    #[test]
+    fn a_retried_save_reuses_an_identical_backup() {
+        let fixture = Fixture::new("repeat-backup", PARTIAL);
+        let path = fixture.path();
+        let first = backup_invalid_state(&path).unwrap().unwrap();
+        let second = backup_invalid_state(&path).unwrap().unwrap();
+        assert_eq!(first, second);
+        assert_eq!(fs::read(&first).unwrap(), PARTIAL.as_bytes());
     }
 }

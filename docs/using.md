@@ -280,8 +280,11 @@ Some things to know:
 - **A frozen picture stays on the desktop after a crash.** On Windows versions where that
   can happen, the same helper cleans it up. If the picture stays anyway, start CharPaper
   and quit it with the power button at the top of the panel.
-- **Settings went back to defaults.** `state.toml` couldn't be read. CharPaper sets a
-  broken one aside as `state.toml.bad` instead of deleting it.
+- **Some settings went back to defaults.** CharPaper keeps the settings it can read.
+  The next save copies the original to `state.toml.bad` or a numbered backup beside it.
+- **Changes stop saving.** An unreadable `state.toml` or a settings version this build
+  doesn't support puts settings in read-only mode. Check `charpaper.log` for the reason.
+  Fix the file or switch to a version that can read it, then restart CharPaper.
 
 When reporting a problem, attach `charpaper.log`.
 
