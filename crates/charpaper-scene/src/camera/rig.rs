@@ -11,7 +11,6 @@ use charpaper_suite::CameraEntry;
 use charpaper_suite::ClipFile;
 use charpaper_suite::ClipMode;
 use charpaper_suite::ExportedCamera;
-use charpaper_suite::ORBIT_CAMERA;
 
 use crate::assets::asset_path;
 use crate::camera::SceneCamera;
@@ -25,8 +24,8 @@ use crate::props::PropActor;
 use crate::props::bind_prop;
 use crate::stage::Stage;
 use crate::stage::StageOf;
-use crate::state::CharacterState;
 use crate::state::prefer;
+use crate::state::{CameraChoice, CharacterState};
 use crate::suite::ActiveSuite;
 use crate::suite::Remembered;
 
@@ -62,15 +61,21 @@ pub(crate) fn choose_camera(
     mut stages: Query<(&ActiveSuite, &Remembered, &mut CharacterState), Added<ActiveSuite>>,
 ) {
     for (suite, remembered, mut state) in &mut stages {
-        state.camera = match suite.remembered(remembered).camera.as_deref() {
-            Some(ORBIT_CAMERA) if suite.orbit() => None,
-            Some(ORBIT_CAMERA) => suite.default_camera.clone(),
-            remembered => prefer(
-                remembered.map(str::to_string),
-                |name| suite.cameras.iter().any(|c| c.name == name),
-                suite.default_camera.clone(),
-            ),
+        let remembered = CameraChoice::from_remembered(suite.remembered(remembered).camera);
+        let selected = match remembered {
+            CameraChoice::Orbit if suite.orbit() => {
+                state.camera = CameraChoice::Orbit;
+                continue;
+            }
+            CameraChoice::Exported(name) => Some(name),
+            CameraChoice::Unset | CameraChoice::Orbit => None,
         };
+        state.camera = prefer(
+            selected,
+            |name| suite.cameras.iter().any(|c| c.name == name),
+            suite.default_camera.clone(),
+        )
+        .map_or(CameraChoice::Orbit, CameraChoice::Exported);
     }
 }
 
@@ -80,7 +85,8 @@ pub(crate) fn switch_rig(
     mut stages: Query<(&CharacterState, Option<&ActiveSuite>, &mut ShownRig)>,
 ) {
     for (state, suite, mut shown) in &mut stages {
-        if shown.name == state.camera {
+        let wanted = state.camera.exported();
+        if shown.name.as_deref() == wanted {
             continue;
         }
         let Some(suite) = suite else {
@@ -89,12 +95,9 @@ pub(crate) fn switch_rig(
         if let Some(root) = shown.root.take() {
             commands.entity(root).despawn();
         }
-        shown.name = state.camera.clone();
-        shown.loading = state
-            .camera
-            .as_ref()
-            .and_then(|name| suite.cameras.iter().find(|c| &c.name == name))
-            .map(|camera| {
+        shown.name = wanted.map(str::to_string);
+        shown.loading =
+            wanted.and_then(|name| suite.cameras.iter().find(|c| c.name == name)).map(|camera| {
                 let file = assets
                     .load_builder()
                     .with_settings(|s: &mut GltfLoaderSettings| s.load_lights = false)
@@ -242,7 +245,7 @@ pub(super) fn follow_selected(
         let Ok((state, stage_global)) = stages.get(stage.parent()) else {
             continue;
         };
-        let wanted = state.camera.as_deref();
+        let wanted = state.camera.exported();
         let lens = wanted
             .and_then(|name| {
                 rigs.iter().find(|(rig, _, at)| rig.name == name && at.parent() == stage.parent())

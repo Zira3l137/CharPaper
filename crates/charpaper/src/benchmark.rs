@@ -384,7 +384,7 @@ fn header(scene: &Shown) -> String {
         if let Some(environment) = &state.environment {
             let _ = write!(text, ", environment {environment:?}");
         }
-        let _ = write!(text, ", camera {:?}", state.camera.as_deref().unwrap_or("orbit"));
+        let _ = write!(text, ", camera {:?}", state.camera.exported().unwrap_or("orbit"));
     }
     text.push('\n');
     if let Some(adapter) = &scene.adapter {

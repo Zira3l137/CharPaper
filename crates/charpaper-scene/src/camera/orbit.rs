@@ -66,7 +66,7 @@ impl Steered<'_, '_> {
         let view = self.images.get(image).ok()?.0;
         let stage = self.views.get(view).ok()?.2.parent();
         let (state, view_settings) = self.stages.get(stage).ok()?;
-        if state.camera.is_some() || view_settings.locked {
+        if state.camera.exported().is_some() || view_settings.locked {
             return None;
         }
         let (transform, orbit, _) = self.views.get_mut(view).ok()?;

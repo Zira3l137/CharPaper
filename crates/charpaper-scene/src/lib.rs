@@ -77,7 +77,7 @@ pub use stage::focused_added;
 pub use stage::focused_changed;
 pub use stage::focused_has;
 pub use stage::stage_memory_changed;
-pub use state::CharacterState;
+pub use state::{CameraChoice, CharacterState, ExpressionChoice};
 pub use suite::ActiveSuite;
 pub use suite::AvailableSuites;
 pub use suite::SuiteProblems;

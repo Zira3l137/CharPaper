@@ -14,18 +14,84 @@ pub struct CharacterState {
     pub suite: Option<String>,
     pub skin: Option<String>,
     pub animation: Option<String>,
-    // None is the orbit camera.
-    pub camera: Option<String>,
+    pub camera: CameraChoice,
     pub environment: Option<String>,
     pub hidden: BTreeMap<String, BTreeSet<String>>,
-    // Per skin. Neutral is an empty name, so a merge still overwrites an older pick.
-    pub expressions: BTreeMap<String, String>,
+    pub expressions: BTreeMap<String, ExpressionChoice>,
 }
 
 impl CharacterState {
     pub fn expression(&self) -> Option<&str> {
-        let skin = self.skin.as_ref()?;
-        self.expressions.get(skin).map(String::as_str).filter(|e| !e.is_empty())
+        match self.expression_choice() {
+            ExpressionChoice::Neutral => None,
+            ExpressionChoice::Named(name) => Some(name),
+        }
+    }
+
+    pub fn expression_choice(&self) -> &ExpressionChoice {
+        self.skin
+            .as_ref()
+            .and_then(|skin| self.expressions.get(skin))
+            .unwrap_or(&ExpressionChoice::Neutral)
+    }
+
+    pub fn set_expression(&mut self, choice: ExpressionChoice) {
+        if let Some(skin) = &self.skin {
+            self.expressions.insert(skin.clone(), choice);
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum CameraChoice {
+    /// The suite's camera choice has yet to be initialized.
+    #[default]
+    Unset,
+    Orbit,
+    Exported(String),
+}
+
+impl CameraChoice {
+    pub fn exported(&self) -> Option<&str> {
+        match self {
+            Self::Exported(name) => Some(name),
+            Self::Orbit | Self::Unset => None,
+        }
+    }
+
+    fn remembered(&self) -> Option<String> {
+        match self {
+            Self::Unset => None,
+            Self::Orbit => Some(ORBIT_CAMERA.into()),
+            Self::Exported(name) => Some(name.clone()),
+        }
+    }
+
+    pub(crate) fn from_remembered(value: Option<String>) -> Self {
+        match value {
+            None => Self::Unset,
+            Some(name) if name == ORBIT_CAMERA => Self::Orbit,
+            Some(name) => Self::Exported(name),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ExpressionChoice {
+    Neutral,
+    Named(String),
+}
+
+impl ExpressionChoice {
+    pub(crate) fn from_remembered(name: String) -> Self {
+        if name.is_empty() { Self::Neutral } else { Self::Named(name) }
+    }
+
+    fn remembered(&self) -> String {
+        match self {
+            Self::Neutral => String::new(),
+            Self::Named(name) => name.clone(),
+        }
     }
 }
 
@@ -34,10 +100,14 @@ pub(crate) fn picks_of(state: &CharacterState, orbit: &ShownOrbit) -> Picks {
     Picks {
         skin: state.skin.clone(),
         animation: state.animation.clone(),
-        camera: Some(state.camera.clone().unwrap_or_else(|| ORBIT_CAMERA.to_string())),
+        camera: state.camera.remembered(),
         environment: state.environment.clone(),
         hidden: state.hidden.clone(),
-        expressions: state.expressions.clone(),
+        expressions: state
+            .expressions
+            .iter()
+            .map(|(skin, expression)| (skin.clone(), expression.remembered()))
+            .collect(),
         orbit: orbit.0,
     }
 }

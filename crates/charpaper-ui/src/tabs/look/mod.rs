@@ -165,7 +165,7 @@ fn has_lens(world: &World) -> bool {
     else {
         return false;
     };
-    match state.camera.as_deref() {
+    match state.camera.exported() {
         None => suite.camera.f_stop.is_some(),
         Some(name) => suite.cameras.iter().any(|c| c.name == name && c.settings.f_stop.is_some()),
     }

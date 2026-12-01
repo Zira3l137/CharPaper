@@ -3,12 +3,12 @@ use bevy::prelude::*;
 use charpaper_scene::ActiveSuite;
 use charpaper_scene::AvailableSuites;
 use charpaper_scene::CharacterClips;
-use charpaper_scene::CharacterState;
 use charpaper_scene::Expressions;
 use charpaper_scene::Focused;
 use charpaper_scene::SuiteProblems;
 use charpaper_scene::Thumbnails;
 use charpaper_scene::focused_changed;
+use charpaper_scene::{CameraChoice, CharacterState, ExpressionChoice};
 use charpaper_settings::GazeSettings;
 use charpaper_settings::OpenRequest;
 use charpaper_settings::PhysicsSettings;
@@ -368,7 +368,8 @@ fn place() -> impl Bundle {
                 label: |l| fl!(l, "label-lock-orbit"),
                 help: |l| fl!(l, "help-lock-orbit"),
                 show: |w, l| {
-                    let orbit = w.focused::<CharacterState>()?.camera.is_none();
+                    let orbit =
+                        matches!(w.focused::<CharacterState>()?.camera, CameraChoice::Orbit);
                     Some(switch(l, w.focused::<ViewSettings>()?.locked).when(orbit))
                 },
                 change: |w, step| w.edit(|view: &mut ViewSettings| flip(&mut view.locked, step)),
@@ -562,24 +563,28 @@ fn labelled<T>(all: &[T], name: &str, parts: impl Fn(&T) -> (&String, &Option<St
     label.and_then(|(_, label)| label.clone()).unwrap_or_else(|| name.to_string())
 }
 
-// Neutral is an empty name; see CharacterState::expressions. Only those keying the worn skin's
-// shape keys are offered, so they follow every skin change.
-fn expressions(world: &World) -> Option<Vec<String>> {
+// Offer the expressions for the worn skin.
+fn expressions(world: &World) -> Option<Vec<ExpressionChoice>> {
     let expressions = world.focused::<Expressions>()?;
-    Some(std::iter::once(String::new()).chain(expressions.0.iter().cloned()).collect())
+    Some(
+        std::iter::once(ExpressionChoice::Neutral)
+            .chain(expressions.0.iter().cloned().map(ExpressionChoice::Named))
+            .collect(),
+    )
 }
 
 fn show_expression(world: &World, l: &FluentLanguageLoader) -> Option<Shown> {
     let state = world.focused::<CharacterState>()?;
     let options = expressions(world)?;
     let suite = world.focused::<ActiveSuite>()?;
-    let current = state.expression().unwrap_or_default().to_string();
     let neutral = fl!(l, "expression-neutral");
-    let label = |name: &String| match name.is_empty() {
-        true => neutral.clone(),
-        false => labelled(&suite.expressions, name, |e| (&e.name, &e.label)),
+    let label = |expression: &ExpressionChoice| match expression {
+        ExpressionChoice::Neutral => neutral.clone(),
+        ExpressionChoice::Named(name) => {
+            labelled(&suite.expressions, name, |e| (&e.name, &e.label))
+        }
     };
-    Some(choice(&options, &current, label).when(options.len() > 1))
+    Some(choice(&options, state.expression_choice(), label).when(options.len() > 1))
 }
 
 // Kept per skin.
@@ -590,11 +595,7 @@ fn change_expression(world: &mut World, step: &Step) {
     let Some(mut state) = world.focused_mut::<CharacterState>() else {
         return;
     };
-    let Some(skin) = state.skin.clone() else {
-        return;
-    };
-    let current = state.expression().unwrap_or_default().to_string();
-    if let Some(next) = stepped(&options, &current, step) {
-        state.expressions.insert(skin, next);
+    if let Some(next) = stepped(&options, state.expression_choice(), step) {
+        state.set_expression(next);
     }
 }

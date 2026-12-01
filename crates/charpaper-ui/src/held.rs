@@ -1,8 +1,8 @@
 use std::time::Duration;
 
 use bevy::prelude::*;
-use charpaper_scene::CharacterState;
 use charpaper_scene::FocusedMut;
+use charpaper_scene::{CameraChoice, CharacterState};
 
 use crate::row::FocusedWorld;
 use crate::row::Step;
@@ -30,19 +30,21 @@ pub(crate) enum Loads {
 }
 
 impl Loads {
-    fn of(self, state: &CharacterState) -> &Option<String> {
+    fn current(self, state: &CharacterState) -> Option<String> {
         match self {
-            Loads::Suite => &state.suite,
-            Loads::Environment => &state.environment,
-            Loads::Camera => &state.camera,
+            Loads::Suite => state.suite.clone(),
+            Loads::Environment => state.environment.clone(),
+            Loads::Camera => state.camera.exported().map(str::to_string),
         }
     }
 
-    fn of_mut(self, state: &mut CharacterState) -> &mut Option<String> {
+    fn select(self, state: &mut CharacterState, value: Option<String>) {
         match self {
-            Loads::Suite => &mut state.suite,
-            Loads::Environment => &mut state.environment,
-            Loads::Camera => &mut state.camera,
+            Loads::Suite => state.suite = value,
+            Loads::Environment => state.environment = value,
+            Loads::Camera => {
+                state.camera = value.map_or(CameraChoice::Orbit, CameraChoice::Exported);
+            }
         }
     }
 }
@@ -61,7 +63,7 @@ struct HeldChoice {
 pub(crate) fn current(world: &World, loads: Loads) -> Option<Option<String>> {
     let state = world.focused::<CharacterState>()?;
     let held = world.resource::<Held>().0.iter().find(|choice| choice.loads == loads);
-    Some(held.map_or_else(|| loads.of(state).clone(), |choice| choice.value.clone()))
+    Some(held.map_or_else(|| loads.current(state), |choice| choice.value.clone()))
 }
 
 // The `change` of these rows. A click's choice is put in place at once, and drops anything held
@@ -79,7 +81,7 @@ pub(crate) fn step(world: &mut World, loads: Loads, options: &[Option<String>], 
         return;
     }
     if let Some(mut state) = world.focused_mut::<CharacterState>() {
-        *loads.of_mut(&mut state) = next;
+        loads.select(&mut state, next);
     }
 }
 
@@ -100,7 +102,7 @@ fn apply_settled(
         if now.saturating_sub(choice.at) < SETTLE {
             return true;
         }
-        *choice.loads.of_mut(&mut state) = choice.value.clone();
+        choice.loads.select(&mut state, choice.value.clone());
         false
     });
 }
