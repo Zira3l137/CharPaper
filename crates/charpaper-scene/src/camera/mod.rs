@@ -10,7 +10,6 @@ use bevy::transform::TransformSystems;
 use charpaper_settings::Graphics;
 use charpaper_settings::OrbitPose;
 pub(crate) use rig::ShownRig;
-pub(crate) use rig::follow_selected;
 
 use crate::SceneSet;
 use crate::camera::orbit::OrbitCamera;
@@ -54,6 +53,9 @@ pub(crate) struct SceneCamera;
 #[derive(Component, Default, PartialEq)]
 pub struct ShownOrbit(pub Option<OrbitPose>);
 
+#[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
+pub(crate) struct FollowCameraRig;
+
 pub(crate) struct CameraPlugin;
 
 impl Plugin for CameraPlugin {
@@ -77,7 +79,9 @@ impl Plugin for CameraPlugin {
                 PostUpdate,
                 (
                     parallax::ease,
-                    rig::follow_selected.before(VisibilitySystems::UpdateFrusta),
+                    rig::follow_selected
+                        .in_set(FollowCameraRig)
+                        .before(VisibilitySystems::UpdateFrusta),
                     focus::focus_lens,
                     reset_history,
                 )

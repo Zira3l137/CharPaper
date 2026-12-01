@@ -25,9 +25,9 @@ use crate::SceneSet;
 use crate::camera::SceneCamera;
 use crate::environment::EnvironmentReady;
 use crate::environment::ShownEnvironment;
+use crate::environment::SpawnEnvironmentScenes;
 use crate::environment::listed;
 use crate::environment::shown_environment;
-use crate::environment::spawn_environment_scenes;
 use crate::render::SceneImage;
 use crate::render::ScreenParts;
 use crate::sky::SceneSky;
@@ -52,7 +52,7 @@ impl Plugin for LookPlugin {
                 (apply_look, apply_grain)
                     .run_if(look_needs_applying)
                     .in_set(SceneSet::Run)
-                    .after(spawn_environment_scenes),
+                    .after(SpawnEnvironmentScenes),
             );
     }
 }

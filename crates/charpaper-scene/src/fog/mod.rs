@@ -19,9 +19,9 @@ use charpaper_suite::Medium;
 use crate::SceneSet;
 use crate::camera::SceneCamera;
 use crate::environment::ShownEnvironment;
+use crate::environment::SpawnEnvironmentScenes;
 use crate::environment::listed;
 use crate::environment::shown_environment;
-use crate::environment::spawn_environment_scenes;
 use crate::fog::pass::DensityNoise;
 use crate::fog::pass::SceneFog;
 use crate::look::ActiveLook;
@@ -39,7 +39,7 @@ impl Plugin for FogPlugin {
             light_fog
                 .run_if(look_needs_applying.or_eager(any_match_filter::<Changed<Graphics>>))
                 .in_set(SceneSet::Run)
-                .after(spawn_environment_scenes),
+                .after(SpawnEnvironmentScenes),
         );
     }
 }

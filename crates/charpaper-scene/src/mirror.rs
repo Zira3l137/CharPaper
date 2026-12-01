@@ -33,8 +33,8 @@ use bevy::render::render_resource::TextureFormat;
 use bevy::shader::ShaderRef;
 use charpaper_settings::Graphics;
 
+use crate::camera::FollowCameraRig;
 use crate::camera::SceneCamera;
-use crate::camera::follow_selected;
 use crate::environment::ShownEnvironment;
 use crate::environment::shown_environment;
 use crate::sky::SceneSky;
@@ -82,7 +82,7 @@ impl Plugin for MirrorPlugin {
             (
                 find_mirrors,
                 keep_cameras,
-                aim_mirrors.after(follow_selected).before(VisibilitySystems::UpdateFrusta),
+                aim_mirrors.after(FollowCameraRig).before(VisibilitySystems::UpdateFrusta),
                 dress_cameras,
             )
                 .chain(),

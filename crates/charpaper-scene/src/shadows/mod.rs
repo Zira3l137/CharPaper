@@ -12,13 +12,12 @@ use bevy::light::CascadeShadowConfigBuilder;
 use bevy::light::SimulationLightSystems;
 use bevy::math::Vec3A;
 use bevy::prelude::*;
-use bevy::transform::TransformSystems;
 use charpaper_suite::FIRST_CASCADE;
 use charpaper_suite::MAX_SHADOW_DISTANCE;
 use charpaper_suite::sun_cascades;
 
+use crate::camera::FollowCameraRig;
 use crate::camera::SceneView;
-use crate::camera::follow_selected;
 
 pub(crate) struct ShadowsPlugin;
 
@@ -27,8 +26,7 @@ impl Plugin for ShadowsPlugin {
         app.add_plugins(cache::ShadowCachePlugin).add_systems(
             PostUpdate,
             fit_cascades
-                .after(TransformSystems::Propagate)
-                .after(follow_selected)
+                .after(FollowCameraRig)
                 .before(SimulationLightSystems::UpdateDirectionalLightCascades),
         );
     }

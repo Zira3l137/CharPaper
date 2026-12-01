@@ -33,6 +33,9 @@ use crate::state::prefer;
 use crate::suite::ActiveSuite;
 use crate::suite::Remembered;
 
+#[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
+pub(crate) struct SpawnEnvironmentScenes;
+
 pub(crate) struct EnvironmentPlugin;
 
 impl Plugin for EnvironmentPlugin {
@@ -46,7 +49,7 @@ impl Plugin for EnvironmentPlugin {
                     switch_environment,
                     finish_bakes,
                     equip_new_cameras,
-                    spawn_environment_scenes,
+                    spawn_environment_scenes.in_set(SpawnEnvironmentScenes),
                     bind_actors,
                 )
                     .chain()
@@ -293,7 +296,7 @@ fn equip_new_cameras(
     }
 }
 
-pub(crate) fn spawn_environment_scenes(
+fn spawn_environment_scenes(
     mut commands: Commands,
     roots: Query<(Entity, &EnvironmentRoot), With<AwaitingScene>>,
     gltfs: Res<Assets<Gltf>>,

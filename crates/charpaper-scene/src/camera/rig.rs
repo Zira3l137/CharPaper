@@ -214,7 +214,7 @@ pub(crate) fn on_rig_ready(
 // copied only on a switch or to a new camera: assigning it makes Bevy refit the aspect ratio.
 // Parallax swings it last, around the orbit's focus, or for a suite's camera around the point
 // in front of it as far away as the character is.
-pub(crate) fn follow_selected(
+pub(super) fn follow_selected(
     stages: Query<
         (&CharacterState, &GlobalTransform),
         (With<Stage>, Without<SceneView>, Without<SceneCamera>),
