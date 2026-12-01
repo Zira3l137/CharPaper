@@ -56,3 +56,24 @@ pub(crate) fn prefer(
         None => default,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_unavailable_choice_returns_to_the_suite_default() {
+        let offered = |name: &str| name == "available";
+        assert_eq!(
+            prefer(Some("available".into()), offered, Some("default".into())).as_deref(),
+            Some("available")
+        );
+        for remembered in [None, Some("removed".into())] {
+            assert_eq!(
+                prefer(remembered, offered, Some("default".into())).as_deref(),
+                Some("default")
+            );
+        }
+        assert_eq!(prefer(Some("removed".into()), offered, None), None);
+    }
+}

@@ -166,3 +166,48 @@ pub enum MusicOrder {
 impl MusicOrder {
     pub const ALL: [Self; 3] = [Self::InOrder, Self::Shuffle, Self::RepeatOne];
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn partial_picks_keep_older_choices() {
+        let original = r#"
+skin = "formal"
+animation = "idle"
+camera = "closeup"
+environment = "room"
+[expressions]
+formal = "smile"
+casual = "blink"
+"#;
+        let mut remembered: Picks = toml::from_str(original).unwrap();
+        remembered.merge(Picks { environment: Some("garden".into()), ..Default::default() });
+        assert_eq!(remembered.skin.as_deref(), Some("formal"));
+        assert_eq!(remembered.animation.as_deref(), Some("idle"));
+        assert_eq!(remembered.camera.as_deref(), Some("closeup"));
+        assert_eq!(remembered.environment.as_deref(), Some("garden"));
+        assert_eq!(remembered.expressions["formal"], "smile");
+    }
+
+    #[test]
+    fn orbit_and_neutral_are_explicit_in_the_saved_format() {
+        let mut remembered = Picks {
+            camera: Some("closeup".into()),
+            expressions: BTreeMap::from([
+                ("formal".into(), "smile".into()),
+                ("casual".into(), "blink".into()),
+            ]),
+            ..Default::default()
+        };
+        let explicit: Picks =
+            toml::from_str("camera = \"orbit\"\n[expressions]\nformal = \"\"").unwrap();
+        remembered.merge(explicit);
+        assert_eq!(remembered.camera.as_deref(), Some("orbit"));
+        assert_eq!(remembered.expressions["formal"], "");
+        assert_eq!(remembered.expressions["casual"], "blink");
+        let text = toml::to_string(&remembered).unwrap();
+        assert_eq!(toml::from_str::<Picks>(&text).unwrap(), remembered);
+    }
+}
