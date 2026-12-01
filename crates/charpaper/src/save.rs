@@ -2,6 +2,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use bevy::prelude::*;
+use bevy::window::ExitSystems;
 use charpaper_scene::StageMemories;
 use charpaper_scene::stage_memory_changed;
 use charpaper_settings::Hearing;
@@ -42,7 +43,7 @@ impl Plugin for StatePlugin {
                             .or_eager(resource_changed::<Volumes>)
                             .or_eager(resource_changed::<Hearing>),
                     ),
-                    save_settled,
+                    save_settled.after(ExitSystems),
                 )
                     .chain(),
             );
@@ -54,10 +55,14 @@ impl Plugin for StatePlugin {
 struct StateFile {
     path: PathBuf,
     saved: SavedState,
-    // A change not on disk yet, and when it was made.
-    unsaved: Option<(SavedState, Duration)>,
+    pending: Option<PendingSave>,
     problems: Vec<String>,
     retry_at: Option<Duration>,
+}
+
+struct PendingSave {
+    state: SavedState,
+    changed_at: Duration,
 }
 
 impl StateFile {
@@ -65,9 +70,18 @@ impl StateFile {
         Self {
             path,
             saved: loaded.state.clone(),
-            unsaved: None,
+            pending: None,
             problems: loaded.problems.clone(),
             retry_at: None,
+        }
+    }
+
+    fn note_change(&mut self, next: SavedState, now: Duration) {
+        if next == self.saved {
+            self.pending = None;
+            self.retry_at = None;
+        } else if self.pending.as_ref().is_none_or(|pending| pending.state != next) {
+            self.pending = Some(PendingSave { state: next, changed_at: now });
         }
     }
 
@@ -75,27 +89,27 @@ impl StateFile {
         if !quitting && self.retry_at.is_some_and(|retry_at| now < retry_at) {
             return;
         }
-        let due = |(_, changed_at): &mut (SavedState, Duration)| {
-            quitting || now.saturating_sub(*changed_at) >= SETTLE
+        let due = |pending: &mut PendingSave| {
+            quitting || now.saturating_sub(pending.changed_at) >= SETTLE
         };
-        let Some((state, changed_at)) = self.unsaved.take_if(due) else {
+        let Some(pending) = self.pending.take_if(due) else {
             return;
         };
 
-        match charpaper_settings::write(&self.path, &state) {
+        match charpaper_settings::write(&self.path, &pending.state) {
             Ok(backup) => {
                 if let Some(backup) = backup {
                     warn!("kept the original settings in {}", backup.display());
                 }
                 debug!("saved choices to {}", self.path.display());
-                self.saved = state;
+                self.saved = pending.state;
                 self.retry_at = None;
             }
             Err(err) => {
                 if self.retry_at.is_none() {
                     warn!("cannot save choices to {}: {err}", self.path.display());
                 }
-                self.unsaved = Some((state, changed_at));
+                self.pending = Some(pending);
                 self.retry_at = Some(now.saturating_add(RETRY_DELAY));
             }
         }
@@ -130,7 +144,7 @@ fn note_change(
         hearing: hearing.clone(),
         stages: stages.all(),
     };
-    file.unsaved = (next != file.saved).then(|| (next, time.elapsed()));
+    file.note_change(next, time.elapsed());
 }
 
 // Quitting writes at once: the app is gone before the settle time is up.
@@ -145,6 +159,9 @@ fn save_settled(
 #[cfg(test)]
 mod tests {
     use std::fs;
+
+    use bevy::window::ExitCondition;
+    use charpaper_settings::StageSeeds;
 
     use super::*;
 
@@ -177,11 +194,13 @@ mod tests {
         let mut file = fixture.state_file();
         let mut next = file.saved.clone();
         next.audio.muted = true;
-        file.unsaved = Some((next.clone(), Duration::ZERO));
+        file.note_change(next.clone(), Duration::ZERO);
 
         file.save(SETTLE, false);
         let retry = SETTLE + RETRY_DELAY;
-        assert_eq!(file.unsaved, Some((next.clone(), Duration::ZERO)));
+        let pending = file.pending.as_ref().unwrap();
+        assert_eq!(pending.state, next);
+        assert_eq!(pending.changed_at, Duration::ZERO);
         assert_eq!(file.retry_at, Some(retry));
         assert!(!file.saved.audio.muted);
 
@@ -189,7 +208,7 @@ mod tests {
         file.save(retry - Duration::from_millis(1), false);
         assert!(!file.path.exists());
         file.save(retry, false);
-        assert!(file.unsaved.is_none());
+        assert!(file.pending.is_none());
         assert!(file.retry_at.is_none());
         assert_eq!(file.saved, next);
         assert_eq!(charpaper_settings::load(&file.path).state, next);
@@ -201,12 +220,76 @@ mod tests {
         let mut file = fixture.state_file();
         let mut next = file.saved.clone();
         next.audio.muted = true;
-        file.unsaved = Some((next.clone(), Duration::ZERO));
+        file.note_change(next.clone(), Duration::ZERO);
         file.save(SETTLE, false);
         assert!(file.retry_at.is_some());
 
         fs::create_dir_all(file.path.parent().unwrap()).unwrap();
         file.save(SETTLE, true);
         assert_eq!(charpaper_settings::load(&file.path).state, next);
+    }
+
+    #[test]
+    fn only_meaningful_changes_move_the_debounce_deadline() {
+        let fixture = Fixture::new("debounce");
+        let mut file = fixture.state_file();
+        fs::create_dir_all(file.path.parent().unwrap()).unwrap();
+        let mut next = file.saved.clone();
+        next.audio.muted = true;
+        file.note_change(next.clone(), Duration::ZERO);
+
+        let second_change = SETTLE - Duration::from_millis(1);
+        next.audio.master = 0.5;
+        file.note_change(next.clone(), second_change);
+        file.save(SETTLE, false);
+        assert!(!file.path.exists());
+
+        let deadline = second_change + SETTLE;
+        file.note_change(next.clone(), deadline - Duration::from_millis(1));
+        file.save(deadline, false);
+        assert_eq!(charpaper_settings::load(&file.path).state, next);
+    }
+
+    #[test]
+    fn returning_to_the_saved_state_cancels_a_pending_retry() {
+        let fixture = Fixture::new("cancel-retry");
+        let mut file = fixture.state_file();
+        let original = file.saved.clone();
+        let mut next = original.clone();
+        next.audio.muted = true;
+        file.note_change(next, Duration::ZERO);
+        file.save(SETTLE, false);
+        assert!(file.retry_at.is_some());
+
+        file.note_change(original, SETTLE);
+        assert!(file.pending.is_none());
+        assert!(file.retry_at.is_none());
+    }
+
+    #[test]
+    fn bevy_window_close_flushes_changes_in_the_same_frame() {
+        let fixture = Fixture::new("last-window");
+        let path = fixture.state_file().path;
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let loaded = charpaper_settings::load(&path);
+        let mut app = App::new();
+        app.add_plugins(WindowPlugin {
+            primary_window: None,
+            exit_condition: ExitCondition::OnAllClosed,
+            ..default()
+        })
+        .init_resource::<Time<Real>>()
+        .init_resource::<StageSeeds>()
+        .init_resource::<SystemSettings>()
+        .init_resource::<UiState>()
+        .init_resource::<RenderSettings>()
+        .init_resource::<ScreenSettings>()
+        .init_resource::<Volumes>()
+        .init_resource::<Hearing>()
+        .add_plugins(StatePlugin { path: path.clone(), loaded });
+        app.world_mut().resource_mut::<Volumes>().muted = true;
+        app.update();
+        assert_eq!(app.should_exit(), Some(AppExit::Success));
+        assert!(charpaper_settings::load(&path).state.audio.muted);
     }
 }
