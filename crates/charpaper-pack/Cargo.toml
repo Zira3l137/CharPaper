@@ -2,7 +2,9 @@
 name = "charpaper-pack"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
+publish.workspace = true
 
 # Bevy-free on purpose: the app and the Blender add-on's Python module share it.
 [dependencies]

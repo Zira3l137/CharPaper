@@ -5,7 +5,9 @@ resolver = "3"
 [workspace.package]
 version = "0.9.5"
 edition = "2024"
+rust-version = "1.95"
 license = "MIT OR Apache-2.0"
+publish = false
 
 [workspace.lints.clippy]
 # A Bevy system takes what it uses as parameters, and a query spells out the data it reads, so

@@ -2,7 +2,9 @@
 name = "charpaper-windows"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
+publish.workspace = true
 
 # No bevy: the backend calls Win32 itself, through windows-sys's declarations, and windows's
 # for COM.

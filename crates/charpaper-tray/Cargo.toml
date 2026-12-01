@@ -2,7 +2,9 @@
 name = "charpaper-tray"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
+publish.workspace = true
 
 # No bevy: the tray runs on a thread of its own, and the app talks to it through Tray.
 [dependencies]
