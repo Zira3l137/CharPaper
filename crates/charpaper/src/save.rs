@@ -16,6 +16,7 @@ use charpaper_settings::Volumes;
 // How long changes must stop before they are written, so stepping a setting with the wheel
 // writes the file once rather than on every step.
 const SETTLE: Duration = Duration::from_secs(1);
+const RETRY_DELAY: Duration = Duration::from_secs(5);
 
 // Saved once changes settle rather than on exit: a logoff, shutdown or killed process never
 // runs Bevy's exit path.
@@ -26,14 +27,8 @@ pub struct StatePlugin {
 
 impl Plugin for StatePlugin {
     fn build(&self, app: &mut App) {
-        app.insert_resource(StateFile {
-            path: self.path.clone(),
-            saved: self.loaded.state.clone(),
-            unsaved: None,
-            problems: self.loaded.problems.clone(),
-            write_failed: false,
-        })
-        .add_systems(Startup, report_problem);
+        app.insert_resource(StateFile::new(self.path.clone(), &self.loaded))
+            .add_systems(Startup, report_problem);
         if self.loaded.writable {
             app.add_systems(
                 Last,
@@ -62,7 +57,49 @@ struct StateFile {
     // A change not on disk yet, and when it was made.
     unsaved: Option<(SavedState, Duration)>,
     problems: Vec<String>,
-    write_failed: bool,
+    retry_at: Option<Duration>,
+}
+
+impl StateFile {
+    fn new(path: PathBuf, loaded: &Loaded) -> Self {
+        Self {
+            path,
+            saved: loaded.state.clone(),
+            unsaved: None,
+            problems: loaded.problems.clone(),
+            retry_at: None,
+        }
+    }
+
+    fn save(&mut self, now: Duration, quitting: bool) {
+        if !quitting && self.retry_at.is_some_and(|retry_at| now < retry_at) {
+            return;
+        }
+        let due = |(_, changed_at): &mut (SavedState, Duration)| {
+            quitting || now.saturating_sub(*changed_at) >= SETTLE
+        };
+        let Some((state, changed_at)) = self.unsaved.take_if(due) else {
+            return;
+        };
+
+        match charpaper_settings::write(&self.path, &state) {
+            Ok(backup) => {
+                if let Some(backup) = backup {
+                    warn!("kept the original settings in {}", backup.display());
+                }
+                debug!("saved choices to {}", self.path.display());
+                self.saved = state;
+                self.retry_at = None;
+            }
+            Err(err) => {
+                if self.retry_at.is_none() {
+                    warn!("cannot save choices to {}: {err}", self.path.display());
+                }
+                self.unsaved = Some((state, changed_at));
+                self.retry_at = Some(now.saturating_add(RETRY_DELAY));
+            }
+        }
+    }
 }
 
 fn report_problem(mut file: ResMut<StateFile>) {
@@ -102,28 +139,74 @@ fn save_settled(
     mut exits: MessageReader<AppExit>,
     mut file: ResMut<StateFile>,
 ) {
-    let quitting = exits.read().count() > 0;
-    let now = time.elapsed();
-    let due = |(_, changed_at): &mut (SavedState, Duration)| {
-        quitting || now.saturating_sub(*changed_at) >= SETTLE
-    };
-    let Some((state, _)) = file.unsaved.take_if(due) else {
-        return;
-    };
+    file.save(time.elapsed(), exits.read().count() > 0);
+}
 
-    match charpaper_settings::write(&file.path, &state) {
-        Ok(backup) => {
-            if let Some(backup) = backup {
-                warn!("kept the original settings in {}", backup.display());
-            }
-            debug!("saved choices to {}", file.path.display());
-            file.write_failed = false;
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use super::*;
+
+    struct Fixture(PathBuf);
+
+    impl Fixture {
+        fn new(name: &str) -> Self {
+            let dir =
+                std::env::temp_dir().join(format!("charpaper-save-{name}-{}", std::process::id()));
+            fs::create_dir_all(&dir).unwrap();
+            Self(dir)
         }
-        Err(err) if !file.write_failed => {
-            warn!("cannot save choices to {}: {err}", file.path.display());
-            file.write_failed = true;
+
+        fn state_file(&self) -> StateFile {
+            let path = self.0.join("choices").join(charpaper_settings::STATE_FILE);
+            let loaded = charpaper_settings::load(&path);
+            StateFile::new(path, &loaded)
         }
-        Err(_) => {}
     }
-    file.saved = state;
+
+    impl Drop for Fixture {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn failure_keeps_the_pending_state_until_a_retry_succeeds() {
+        let fixture = Fixture::new("retry");
+        let mut file = fixture.state_file();
+        let mut next = file.saved.clone();
+        next.audio.muted = true;
+        file.unsaved = Some((next.clone(), Duration::ZERO));
+
+        file.save(SETTLE, false);
+        let retry = SETTLE + RETRY_DELAY;
+        assert_eq!(file.unsaved, Some((next.clone(), Duration::ZERO)));
+        assert_eq!(file.retry_at, Some(retry));
+        assert!(!file.saved.audio.muted);
+
+        fs::create_dir_all(file.path.parent().unwrap()).unwrap();
+        file.save(retry - Duration::from_millis(1), false);
+        assert!(!file.path.exists());
+        file.save(retry, false);
+        assert!(file.unsaved.is_none());
+        assert!(file.retry_at.is_none());
+        assert_eq!(file.saved, next);
+        assert_eq!(charpaper_settings::load(&file.path).state, next);
+    }
+
+    #[test]
+    fn quitting_attempts_a_pending_save_even_during_the_retry_delay() {
+        let fixture = Fixture::new("quit-retry");
+        let mut file = fixture.state_file();
+        let mut next = file.saved.clone();
+        next.audio.muted = true;
+        file.unsaved = Some((next.clone(), Duration::ZERO));
+        file.save(SETTLE, false);
+        assert!(file.retry_at.is_some());
+
+        fs::create_dir_all(file.path.parent().unwrap()).unwrap();
+        file.save(SETTLE, true);
+        assert_eq!(charpaper_settings::load(&file.path).state, next);
+    }
 }
