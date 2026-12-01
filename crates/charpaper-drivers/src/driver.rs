@@ -112,4 +112,9 @@ mod tests {
     fn unknown_names_are_refused() {
         assert!(Driver::new(&entry(Kind::Scripted, "d * 2", 1, None)).is_err());
     }
+
+    #[test]
+    fn malformed_scripted_driver_is_refused() {
+        assert!(Driver::new(&entry(Kind::Scripted, "sin(v0", 1, None)).is_err());
+    }
 }

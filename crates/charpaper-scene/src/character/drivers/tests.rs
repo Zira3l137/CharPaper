@@ -43,9 +43,13 @@ impl GltfTransform {
     }
 }
 
+fn reference() -> Reference {
+    serde_json::from_str(include_str!("reference.json")).unwrap()
+}
+
 #[test]
 fn evaluates_blenders_drivers_at_rest_and_in_pose() {
-    let fixture: Reference = serde_json::from_str(include_str!("reference.json")).unwrap();
+    let fixture = reference();
     assert_eq!(fixture.drivers.version, DriversFile::VERSION);
     let rest = &fixture.samples[0];
     let mut app = App::new();
@@ -105,4 +109,64 @@ fn evaluates_blenders_drivers_at_rest_and_in_pose() {
             );
         }
     }
+}
+
+#[test]
+fn binding_reports_missing_shape_keys_bones_and_axes() {
+    let mut file = reference().drivers;
+    let entry = file.drivers.iter().find(|entry| entry.key == "local_y").unwrap().clone();
+    let objects = SkinObjects(vec![("Skin".into(), Entity::PLACEHOLDER)]);
+    let meshes = [MeshShapeKeys { node: "Skin".into(), keys: vec![entry.key.clone()] }];
+    let keys = SkinKeys { objects: &objects, meshes: &meshes };
+    let missing_key = SkinKeys { objects: &objects, meshes: &[] };
+    let mut rest = BoneRest::default();
+    let error = bind(&entry, &file, &missing_key, &rest).err().unwrap();
+    assert!(error.contains("has no shape key"));
+    let error = bind(&entry, &file, &keys, &rest).err().unwrap();
+    assert!(error.contains("has no bone \"Child\""));
+
+    rest.0.insert(
+        "Child".into(),
+        RestNode {
+            entity: Entity::PLACEHOLDER,
+            local: Affine3A::IDENTITY,
+            armature: Affine3A::IDENTITY,
+        },
+    );
+    assert!(bind(&entry, &file, &keys, &rest).is_ok());
+    file.bones.remove("Child");
+    let error = bind(&entry, &file, &keys, &rest).err().unwrap();
+    assert!(error.contains("lacks \"Child\"'s axes"));
+}
+
+#[test]
+fn dependency_order_and_cycle_fallback_are_stable() {
+    let fixture = reference();
+    let entry = &fixture.drivers.drivers[0];
+    let driver = Driver::new(entry).unwrap();
+    let key = |index| (Entity::PLACEHOLDER, index);
+    let bound = |index, reads: Option<usize>| Bound {
+        target: key(index),
+        driver: driver.clone(),
+        variables: reads
+            .into_iter()
+            .map(|index| BoundVariable::ShapeKey { target: key(index) })
+            .collect(),
+    };
+    let order =
+        |drivers: Vec<Bound>| drivers.into_iter().map(|driver| driver.target.1).collect::<Vec<_>>();
+
+    let (ordered, cyclic) =
+        in_running_order(vec![bound(0, Some(1)), bound(1, Some(2)), bound(2, None)]);
+    assert!(!cyclic);
+    assert_eq!(order(ordered), [2, 1, 0]);
+
+    let (ordered, cyclic) = in_running_order(vec![
+        bound(0, Some(2)),
+        bound(1, Some(2)),
+        bound(2, Some(1)),
+        bound(3, None),
+    ]);
+    assert!(cyclic);
+    assert_eq!(order(ordered), [3, 0, 1, 2]);
 }

@@ -137,6 +137,25 @@ mod tests {
     use super::*;
 
     #[test]
+    fn unsupported_transform_options_are_refused() {
+        let variable = serde_json::json!({
+            "name": "v",
+            "type": "transform_channel",
+            "bone": "Child",
+            "channel": "loc_y",
+            "space": "local",
+            "rotation": "xyz",
+        });
+        assert!(serde_json::from_value::<Variable>(variable.clone()).is_ok());
+        for (field, value) in [("space", "pose"), ("channel", "shear"), ("rotation", "axis_angle")]
+        {
+            let mut unsupported = variable.clone();
+            unsupported[field] = value.into();
+            assert!(serde_json::from_value::<Variable>(unsupported).is_err(), "{field}: {value}");
+        }
+    }
+
+    #[test]
     fn reads_what_the_exporter_writes() {
         let text = r#"{
             "version": 1,
