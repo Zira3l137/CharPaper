@@ -21,6 +21,9 @@ use crate::format::Method;
 use crate::format::PackId;
 use crate::format::decode_index;
 
+// The writer's zstd levels use at most a 128 MiB history window.
+const MAX_ZSTD_WINDOW_LOG: u32 = 27;
+
 /// A pack's index, kept in memory. The file itself is only open while something is read
 /// from it: Windows won't let the add-on replace a file the app keeps open or mapped, and
 /// Rust opens files sharing delete, so a pack can be swapped while a read is under way.
@@ -126,13 +129,8 @@ impl Pack {
         let entry = self.find(path)?;
         let mut file = self.file()?;
         file.seek_entry(entry)?;
-        let stored = file.file.take(entry.stored);
-        Ok(match entry.method {
-            Method::Stored => Box::new(stored),
-            Method::Zstd => Box::new(
-                zstd::stream::read::Decoder::new(stored).map_err(|e| read_error(&self.path, e))?,
-            ),
-        })
+        let reader = EntryReader::new(file.file, entry).map_err(|e| read_error(&self.path, e))?;
+        Ok(Box::new(reader))
     }
 
     fn find(&self, path: &str) -> Result<&Entry, PackError> {
@@ -178,25 +176,16 @@ impl PackFile<'_> {
     /// The file's contents, unpacked. Zstd checks its own checksum; stored files are only
     /// checked by `Pack::verify`.
     pub fn read(&mut self, entry: &Entry) -> Result<Vec<u8>, PackError> {
-        let stored = self.read_stored(entry)?;
-        match entry.method {
-            Method::Stored => Ok(stored),
-            Method::Zstd => {
-                let damaged =
-                    |error| self.pack.damaged(format!("{:?} doesn't unpack: {error}", entry.path));
-                let size = byte_count(entry.size).map_err(damaged)?;
-                let mut bytes = reserve_bytes(size).map_err(|e| read_error(&self.pack.path, e))?;
-                zstd::bulk::Decompressor::new()
-                    .and_then(|mut decoder| decoder.decompress_to_buffer(&stored, &mut bytes))
-                    .map_err(damaged)?;
-                if bytes.len() != size {
-                    return Err(self
-                        .pack
-                        .damaged(format!("{:?} has the wrong unpacked size", entry.path)));
-                }
-                Ok(bytes)
-            }
+        if entry.method == Method::Stored {
+            return self.read_stored(entry);
         }
+        self.seek_entry(entry)?;
+        EntryReader::new(&mut self.file, entry).and_then(EntryReader::read_all).map_err(|source| {
+            if source.kind() == io::ErrorKind::OutOfMemory {
+                return read_error(&self.pack.path, source);
+            }
+            self.pack.damaged(format!("{:?} doesn't unpack: {source}", entry.path))
+        })
     }
 
     /// The bytes as they are in the pack, still compressed if they were.
@@ -216,9 +205,79 @@ impl PackFile<'_> {
     }
 }
 
+struct EntryReader<'a> {
+    reader: Box<dyn Read + Send + 'a>,
+    remaining: u64,
+}
+
+impl<'a> EntryReader<'a> {
+    fn new(file: impl Read + Send + 'a, entry: &Entry) -> io::Result<Self> {
+        let stored = file.take(entry.stored);
+        let reader: Box<dyn Read + Send> = match entry.method {
+            Method::Stored => Box::new(stored),
+            Method::Zstd => {
+                let mut decoder = zstd::stream::read::Decoder::new(stored)?;
+                decoder.window_log_max(MAX_ZSTD_WINDOW_LOG)?;
+                Box::new(decoder)
+            }
+        };
+        Ok(Self { reader, remaining: entry.size })
+    }
+
+    fn read_all(mut self) -> io::Result<Vec<u8>> {
+        let limit = byte_count(self.remaining)?;
+        let mut bytes = Vec::new();
+        let mut chunk = [0; 64 * 1024];
+        loop {
+            let count = match self.read(&mut chunk) {
+                Err(err) if err.kind() == io::ErrorKind::Interrupted => continue,
+                result => result?,
+            };
+            if count == 0 {
+                return Ok(bytes);
+            }
+            // Grow from the bytes produced. A corrupt size alone cannot commit memory.
+            let len = bytes.len() + count;
+            if len > bytes.capacity() {
+                let capacity = len.next_power_of_two().min(limit);
+                bytes
+                    .try_reserve_exact(capacity - bytes.len())
+                    .map_err(|e| io::Error::new(io::ErrorKind::OutOfMemory, e))?;
+            }
+            bytes.extend_from_slice(&chunk[..count]);
+        }
+    }
+}
+
+impl Read for EntryReader<'_> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        if buf.is_empty() {
+            return Ok(0);
+        }
+        if self.remaining == 0 {
+            // Read through the end of the frame to check its checksum and detect extra output.
+            if self.reader.read(&mut [0])? == 0 {
+                return Ok(0);
+            }
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "unpacked data exceeds its size",
+            ));
+        }
+        let len = byte_count(self.remaining.min(buf.len() as u64))?;
+        let count = self.reader.read(&mut buf[..len])?;
+        if count == 0 {
+            return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "unpacked data is truncated"));
+        }
+        self.remaining -= count as u64;
+        Ok(count)
+    }
+}
+
 pub(crate) fn read_bytes(mut reader: impl Read, len: u64) -> io::Result<Vec<u8>> {
     let len = byte_count(len)?;
-    let mut bytes = reserve_bytes(len)?;
+    let mut bytes = Vec::new();
+    bytes.try_reserve_exact(len).map_err(|e| io::Error::new(io::ErrorKind::OutOfMemory, e))?;
     bytes.resize(len, 0);
     reader.read_exact(&mut bytes)?;
     Ok(bytes)
@@ -226,12 +285,6 @@ pub(crate) fn read_bytes(mut reader: impl Read, len: u64) -> io::Result<Vec<u8>>
 
 fn byte_count(len: u64) -> io::Result<usize> {
     usize::try_from(len).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
-}
-
-fn reserve_bytes(len: usize) -> io::Result<Vec<u8>> {
-    let mut bytes = Vec::new();
-    bytes.try_reserve_exact(len).map_err(|e| io::Error::new(io::ErrorKind::OutOfMemory, e))?;
-    Ok(bytes)
 }
 
 fn open(path: &Path) -> Result<File, PackError> {

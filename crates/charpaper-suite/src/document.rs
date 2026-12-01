@@ -63,7 +63,49 @@ fn read_glb_json(mut file: impl Read) -> Result<Vec<u8>, String> {
         return Err("first .glb chunk is not JSON".to_string());
     }
 
-    let mut json = vec![0u8; word(12) as usize];
-    file.read_exact(&mut json).map_err(|_| "JSON chunk is truncated".to_string())?;
+    let json_len = u64::from(word(12));
+    if json_len + head.len() as u64 > u64::from(word(8)) {
+        return Err("JSON chunk exceeds the GLB length".to_string());
+    }
+    let mut json = Vec::new();
+    let read = file.take(json_len).read_to_end(&mut json).map_err(|e| e.to_string())?;
+    if read as u64 != json_len {
+        return Err("JSON chunk is truncated".to_string());
+    }
     Ok(json)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::Cursor;
+
+    use super::read_glb_json;
+
+    fn header(total: u32, json: u32) -> Vec<u8> {
+        [*b"glTF", 2u32.to_le_bytes(), total.to_le_bytes(), json.to_le_bytes(), *b"JSON"].concat()
+    }
+
+    #[test]
+    fn json_chunk_size_must_fit_the_glb() {
+        let mut bytes = header(24, 8);
+        bytes.extend_from_slice(b"{}  ");
+        assert_eq!(read_glb_json(&bytes[..]).unwrap_err(), "JSON chunk exceeds the GLB length");
+    }
+
+    #[test]
+    fn truncated_glb_json_fails_without_reserving_the_declared_length() {
+        let mut bytes = header(u32::MAX, u32::MAX - 20);
+        bytes.extend_from_slice(b"{}  ");
+        assert_eq!(read_glb_json(&bytes[..]).unwrap_err(), "JSON chunk is truncated");
+    }
+
+    #[test]
+    fn json_read_stops_at_the_end_of_its_chunk() {
+        let mut bytes = header(32, 4);
+        bytes.extend_from_slice(b"{}  ");
+        bytes.extend_from_slice(&[0; 8]);
+        let mut reader = Cursor::new(bytes);
+        assert_eq!(read_glb_json(&mut reader).unwrap(), b"{}  ");
+        assert_eq!(reader.position(), 24);
+    }
 }

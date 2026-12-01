@@ -91,10 +91,14 @@ unpacked size are the same.
 - The magic and version. A pack of another version is refused, never guessed at.
 - That the index ends at the end of the file, and that it hashes to the pack id. A pack
   cut short or damaged is caught when it's opened.
-- That every file's data lies between the header and the index, and that the paths are
-  valid and sorted.
-- Zstd checks each compressed file against its checksum as it unpacks. A stored file is
-  only checked against its hash by a full check (`Pack::verify`), which reads everything.
+- That every file's data lies between the header and the index, and that the entry count
+  fits the index and the paths are valid and sorted.
+- A full read of a compressed file checks its checksum and its unpacked size.
+  `Pack::verify` reads every entry and compares it against the index's content hash.
+
+CharPaper reads and writes packs with up to 16 MiB of index and up to 512 MiB per file
+in either its stored or unpacked form. The files can exceed 512 MiB in total. Zstd
+decoding uses a history window of up to 128 MiB.
 
 ## Replacing a pack while the app runs
 

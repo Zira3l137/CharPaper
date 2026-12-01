@@ -319,12 +319,19 @@ fn entry_ranges_and_sizes_must_agree() {
     fs::write(&out, wrong_method).unwrap();
     assert!(matches!(Pack::open(&out), Err(PackError::Damaged { .. })));
 
-    let mut wrong_size = good;
-    wrong_size[offset + 16..offset + 24].copy_from_slice(&16u64.to_le_bytes());
-    update_pack_id(&mut wrong_size);
-    fs::write(&out, wrong_size).unwrap();
-    let pack = Pack::open(&out).unwrap();
-    assert!(matches!(pack.read("clips/idle.json"), Err(PackError::Damaged { .. })));
+    for size in [16u64, 20_001] {
+        let mut wrong_size = good.clone();
+        wrong_size[offset + 16..offset + 24].copy_from_slice(&size.to_le_bytes());
+        update_pack_id(&mut wrong_size);
+        fs::write(&out, wrong_size).unwrap();
+        let pack = Pack::open(&out).unwrap();
+        assert!(matches!(pack.read("clips/idle.json"), Err(PackError::Damaged { .. })));
+
+        let mut stream = pack.reader("clips/idle.json").unwrap();
+        let mut bytes = Vec::new();
+        assert!(stream.read_to_end(&mut bytes).is_err());
+        assert_eq!(bytes.len(), size.min(20_000) as usize);
+    }
 }
 
 #[test]
