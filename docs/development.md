@@ -17,12 +17,12 @@ with the app. Translations are welcome as pull requests into [`locales/`](https:
 
 ## Building from source
 
-You need the current stable [Rust](https://rustup.rs) and, on Windows, the MSVC build
-tools that rustup offers to install.
+Use [Rust](https://rustup.rs) 1.95 or newer. The Bevy version in `Cargo.lock` requires 1.95.
+On Windows, install the MSVC build tools offered by rustup.
 
 ```
-cargo run -p charpaper -- --windowed
-cargo build --release -p charpaper
+cargo run --locked -p charpaper -- --windowed
+cargo build --locked --release -p charpaper
 ```
 
 - The app looks for `characters` next to the executable, so under `cargo run` that is
@@ -30,6 +30,32 @@ cargo build --release -p charpaper
 - A release build takes a long time. It trades build time for speed everywhere it can.
 - `--features diagnostics` adds troubleshooting options such as `--inspect`, and
   `--features profile` connects the app to the Tracy profiler.
+
+### Contributing changes
+
+Use stable rustfmt. The root `rustfmt.toml` supplies the shared settings. Keep optional
+nightly settings such as `imports_granularity` and `group_imports` in your editor's
+local configuration. Run `cargo fmt --all` to format the workspace.
+
+These checks work without compiling Bevy. For Clippy, substitute the core crate you
+are working on.
+
+```
+cargo fmt --all --check
+cargo test --locked -p charpaper-anim -p charpaper-bake -p charpaper-drivers -p charpaper-gaze -p charpaper-gltf -p charpaper-pack -p charpaper-suite
+cargo clippy --locked --all-targets -p charpaper-suite
+```
+
+Use names from the domain, such as suite, stage and look. Prefer concrete types and
+functions, and extract shared logic when it gives a behavior one owner. Keep the core
+crates independent of Bevy and put platform-specific wallpaper code behind
+`WallpaperBackend`.
+
+Keep formatting and file moves in their own commits. When a regression test fails on the
+previous commit, include it with its fix. Say which checks you ran and which still need
+to run.
+
+### Crate map
 
 The code is split so that the Windows-specific part stays small and another system can be
 added beside it:
@@ -44,6 +70,7 @@ added beside it:
 | `charpaper-gltf` | Writes a suite's glTF files from what the add-on reads out of Blender, as Blender's exporter would. |
 | `charpaper-py` | The Blender add-on's Python module, `charpaper_pack`: packs, sky baking, and the glTF files of a packed export. |
 | `charpaper-bake` | Makes the sky files from a panorama. |
+| `charpaper-anim` | Reads animation clips and mixes them into poses. |
 | `charpaper-drivers` | Runs Blender's shape key drivers. |
 | `charpaper-gaze` | Works out where the character looks, and how neck, head and eyes share the turn. |
 | `charpaper-audio` | Sound. |
@@ -51,6 +78,8 @@ added beside it:
 | `charpaper-monitor` | Measurements for the performance overlay. |
 | `charpaper-wallpaper` | What any system must provide to be a wallpaper. |
 | `charpaper-windows` | How Windows provides it. |
+| `charpaper-tray` | The notification-area icon and its menu. |
+| `charpaper-update` | Downloads and installs app updates. |
 
 The Blender add-on is in [`tools/blender/charpaper_exporter`](https://github.com/Zira3l137/CharPaper/tree/main/tools/blender/charpaper_exporter).
 

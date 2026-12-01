@@ -18,12 +18,12 @@
 
 ## Сборка из исходников
 
-Нужен актуальный стабильный [Rust](https://rustup.rs) и, на Windows, инструменты сборки
-MSVC, которые предлагает установить rustup.
+Используйте [Rust](https://rustup.rs) 1.95 или новее. Версия Bevy из `Cargo.lock`
+требует 1.95. На Windows установите инструменты сборки MSVC, которые предлагает rustup.
 
 ```
-cargo run -p charpaper -- --windowed
-cargo build --release -p charpaper
+cargo run --locked -p charpaper -- --windowed
+cargo build --locked --release -p charpaper
 ```
 
 - Приложение ищет `characters` рядом с исполняемым файлом, так что под `cargo run` это
@@ -32,6 +32,32 @@ cargo build --release -p charpaper
   скорости.
 - `--features diagnostics` добавляет опции для поиска проблем, такие как `--inspect`, а
   `--features profile` подключает приложение к профайлеру Tracy.
+
+### Как вносить изменения
+
+Используйте стабильный rustfmt. Общие настройки заданы в корневом `rustfmt.toml`.
+Дополнительные параметры nightly, такие как `imports_granularity` и `group_imports`,
+задавайте в локальной конфигурации редактора. Команда `cargo fmt --all` форматирует весь
+workspace.
+
+Эти проверки не требуют сборки Bevy. В команде Clippy укажите нужный крейт ядра.
+
+```
+cargo fmt --all --check
+cargo test --locked -p charpaper-anim -p charpaper-bake -p charpaper-drivers -p charpaper-gaze -p charpaper-gltf -p charpaper-pack -p charpaper-suite
+cargo clippy --locked --all-targets -p charpaper-suite
+```
+
+Используйте привычные для проекта имена, например suite, stage и look. Предпочитайте
+конкретные типы и функции. Выносите общую логику, когда это позволяет хранить её в одном
+месте. Крейтам ядра не нужен Bevy, а платформенный код обоев опирается на
+`WallpaperBackend`.
+
+Оформляйте форматирование и перемещение файлов отдельными коммитами. Если тест на регрессию
+падает на предыдущем коммите, добавьте его вместе с исправлением. Укажите, какие проверки
+вы выполнили и какие ещё предстоит выполнить.
+
+### Карта крейтов
 
 Код разбит так, чтобы часть, специфичная для Windows, оставалась маленькой, а рядом можно
 было добавить другую систему:
@@ -46,6 +72,7 @@ cargo build --release -p charpaper
 | `charpaper-gltf` | Пишет glTF-файлы пакета из того, что аддон вычитывает из Blender, так же, как это сделал бы экспортёр Blender. |
 | `charpaper-py` | Python-модуль аддона Blender, `charpaper_pack`: паки, запекание неба и glTF-файлы запакованного экспорта. |
 | `charpaper-bake` | Делает файлы неба из панорамы. |
+| `charpaper-anim` | Читает анимационные клипы и смешивает их в позы. |
 | `charpaper-drivers` | Считает драйверы шейпкеев Blender. |
 | `charpaper-gaze` | Вычисляет, куда смотрит персонаж и как шея, голова и глаза делят поворот. |
 | `charpaper-audio` | Звук. |
@@ -53,6 +80,8 @@ cargo build --release -p charpaper
 | `charpaper-monitor` | Замеры для оверлея производительности. |
 | `charpaper-wallpaper` | Что любая система должна предоставить, чтобы быть обоями. |
 | `charpaper-windows` | Как это предоставляет Windows. |
+| `charpaper-tray` | Значок приложения и его меню в области уведомлений. |
+| `charpaper-update` | Скачивает и устанавливает обновления приложения. |
 
 Аддон Blender лежит в [`tools/blender/charpaper_exporter`](https://github.com/Zira3l137/CharPaper/tree/main/tools/blender/charpaper_exporter).
 
