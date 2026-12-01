@@ -67,3 +67,76 @@ pub fn write(path: &Path, state: &SavedState) -> io::Result<()> {
     fs::write(&temporary, text)?;
     fs::rename(&temporary, path)
 }
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use super::*;
+    use crate::screen::StageId;
+    use crate::system::DisplayMode;
+    use crate::ui::Tab;
+
+    const LEGACY: &str = r#"
+[system]
+mode = "windowed"
+[audio]
+master = 0.5
+[ui]
+tab = "look"
+[stages.A]
+suite = "Demo"
+[stages.A.suites.Demo]
+skin = "formal"
+camera = "orbit"
+[stages.A.looks.Demo.environments.Room]
+sky_strength = 0.625
+[stages.B]
+suite = "Other"
+"#;
+
+    struct Fixture(PathBuf);
+
+    impl Fixture {
+        fn new(name: &str, text: &str) -> Self {
+            let dir =
+                std::env::temp_dir().join(format!("charpaper-state-{name}-{}", std::process::id()));
+            fs::create_dir_all(&dir).unwrap();
+            let fixture = Self(dir);
+            fs::write(fixture.path(), text).unwrap();
+            fixture
+        }
+
+        fn path(&self) -> PathBuf {
+            self.0.join(STATE_FILE)
+        }
+    }
+
+    impl Drop for Fixture {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn legacy_state_round_trips_global_stage_and_look_settings() {
+        let fixture = Fixture::new("round-trip", LEGACY);
+        let path = fixture.path();
+        let loaded = load(&path);
+        assert!(loaded.problem.is_none(), "{:?}", loaded.problem);
+        let state = loaded.state;
+        assert_eq!(state.system.mode, DisplayMode::Windowed);
+        assert_eq!(state.ui.tab, Tab::Look);
+        assert_eq!(state.audio.master, 0.5);
+        assert_eq!(state.hearing, Hearing::default());
+        let stage = &state.stages.0[&StageId::FIRST];
+        assert_eq!(stage.suites["Demo"].skin.as_deref(), Some("formal"));
+        assert_eq!(stage.suites["Demo"].camera.as_deref(), Some("orbit"));
+        assert_eq!(stage.looks["Demo"].environments["Room"].sky_strength, Some(0.625));
+        assert_eq!(state.stages.0[&StageId::new(1).unwrap()].suite.as_deref(), Some("Other"));
+        write(&path, &state).unwrap();
+        let again = load(&path);
+        assert!(again.problem.is_none(), "{:?}", again.problem);
+        assert_eq!(again.state, state);
+    }
+}
