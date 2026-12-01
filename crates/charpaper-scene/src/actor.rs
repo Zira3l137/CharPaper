@@ -6,9 +6,9 @@ use charpaper_anim::Event;
 use charpaper_anim::Rig;
 
 pub(crate) struct BoundActor {
-    pub(crate) mixer: Actor,
-    pub(crate) nodes: Vec<Entity>,
-    pub(crate) events: Vec<Event>,
+    mixer: Actor,
+    nodes: Vec<Entity>,
+    events: Vec<Event>,
 }
 
 impl BoundActor {
@@ -36,6 +36,31 @@ impl BoundActor {
 
     pub(crate) fn node_index(&self, entity: Entity) -> Option<usize> {
         self.nodes.iter().position(|&node| node == entity)
+    }
+
+    pub(crate) fn mixer(&self) -> &Actor {
+        &self.mixer
+    }
+
+    pub(crate) fn mixer_mut(&mut self) -> &mut Actor {
+        &mut self.mixer
+    }
+
+    pub(crate) fn advance(&mut self, timeline: f64, dt: f32) {
+        self.events.clear();
+        self.mixer.update(timeline, dt, &mut self.events);
+    }
+
+    pub(crate) fn write_pose(&self, transforms: &mut Query<&mut Transform>) {
+        for (&entity, pose) in self.nodes.iter().zip(&self.mixer.pose().nodes) {
+            if let Ok(mut transform) = transforms.get_mut(entity) {
+                transform.set_if_neq(to_bevy(pose));
+            }
+        }
+    }
+
+    pub(crate) fn events(&self) -> &[Event] {
+        &self.events
     }
 }
 

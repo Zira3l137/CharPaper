@@ -23,7 +23,6 @@ use charpaper_suite::ClipMode;
 use charpaper_suite::Suite;
 
 use crate::actor::BoundActor;
-use crate::actor::to_bevy;
 use crate::assets::asset_path;
 use crate::clips::ClipAsset;
 use crate::clips::Timeline;
@@ -153,11 +152,11 @@ impl PropActor {
     }
 
     pub(crate) fn mixer(&self) -> &Actor {
-        &self.bound.mixer
+        self.bound.mixer()
     }
 
     pub(crate) fn mixer_mut(&mut self) -> &mut Actor {
-        &mut self.bound.mixer
+        self.bound.mixer_mut()
     }
 
     pub(crate) fn node(&self, name: &str) -> Option<Entity> {
@@ -187,7 +186,7 @@ impl PropActor {
         let (Some(id), Some(mode)) = (clip.id, base_mode(clip.mode)) else {
             return false;
         };
-        self.bound.mixer.cut(BASE, id, mode);
+        self.bound.mixer_mut().cut(BASE, id, mode);
         self.base = Some(name.to_string());
         self.started = true;
         true
@@ -224,7 +223,7 @@ fn add_loaded_clips(mut props: Query<&mut PropActor>, files: Res<Assets<ClipAsse
         let prop = &mut *prop;
         for clip in prop.clips.iter_mut().filter(|clip| clip.id.is_none()) {
             if let Some(file) = files.get(&clip.file) {
-                clip.id = Some(prop.bound.mixer.add_clip(file.0.clone()));
+                clip.id = Some(prop.bound.mixer_mut().add_clip(file.0.clone()));
             }
         }
         if prop.started {
@@ -243,7 +242,7 @@ fn add_loaded_clips(mut props: Query<&mut PropActor>, files: Res<Assets<ClipAsse
             continue;
         };
         let mode = if own.mode == ClipMode::Hold { Mode::Hold } else { Mode::Timeline };
-        prop.bound.mixer.play(BASE, id, mode);
+        prop.bound.mixer_mut().play(BASE, id, mode);
         prop.base = Some(own.name.clone());
         prop.started = true;
         debug!("prop {:?} plays its clip", prop.name);
@@ -268,16 +267,10 @@ fn mix_props(
             continue;
         };
         let prop = &mut *prop;
-        prop.bound.events.clear();
-        prop.bound.mixer.update(timeline.seconds, time.delta_secs(), &mut prop.bound.events);
+        prop.bound.advance(timeline.seconds, time.delta_secs());
+        prop.bound.write_pose(&mut transforms);
 
-        for (&node, pose) in prop.bound.nodes.iter().zip(&prop.bound.mixer.pose().nodes) {
-            if let Ok(mut transform) = transforms.get_mut(node) {
-                transform.set_if_neq(to_bevy(pose));
-            }
-        }
-
-        let light = prop.bound.mixer.pose().light;
+        let light = prop.bound.mixer().pose().light;
         if let Some(lit) = &mut prop.light
             && lit.written != light
             && let Ok((point, spot, sun)) = lights.get_mut(lit.entity)
@@ -301,7 +294,7 @@ fn mix_props(
         if hush.0 {
             continue;
         }
-        for event in &prop.bound.events {
+        for event in prop.bound.events() {
             let Event::Passed { clip, .. } = *event else {
                 continue;
             };

@@ -16,7 +16,6 @@ use charpaper_suite::ClipCue;
 use charpaper_suite::ClipMode;
 
 use crate::actor::BoundActor;
-use crate::actor::to_bevy;
 use crate::assets::asset_path;
 use crate::character::Armature;
 use crate::character::binding::InstanceReady;
@@ -91,11 +90,11 @@ pub(crate) struct CharacterActor {
 
 impl CharacterActor {
     pub(crate) fn mixer(&self) -> &Actor {
-        &self.bound.mixer
+        self.bound.mixer()
     }
 
     pub(crate) fn mixer_mut(&mut self) -> &mut Actor {
-        &mut self.bound.mixer
+        self.bound.mixer_mut()
     }
 
     pub(crate) fn node(&self, name: &str) -> Option<Entity> {
@@ -122,8 +121,8 @@ impl CharacterActor {
             ClipMode::Hold => Mode::Hold,
             ClipMode::Once => return false,
         };
-        self.bound.mixer.cut(BODY, id, mode);
-        self.bound.mixer.stop(BODY_ONCE);
+        self.bound.mixer_mut().cut(BODY, id, mode);
+        self.bound.mixer_mut().stop(BODY_ONCE);
         self.under = Some(name.to_string());
         self.chosen = Some(name.to_string());
         true
@@ -138,8 +137,8 @@ impl CharacterActor {
     // A hotspot's expression, over the chosen one, or none.
     pub(crate) fn reaction_face(&mut self, expression: Option<&str>) {
         match expression.and_then(|name| self.expressions.get(name)) {
-            Some(&id) => self.bound.mixer.play(REACTION_FACE, id, Mode::Timeline),
-            None => self.bound.mixer.stop(REACTION_FACE),
+            Some(&id) => self.bound.mixer_mut().play(REACTION_FACE, id, Mode::Timeline),
+            None => self.bound.mixer_mut().stop(REACTION_FACE),
         }
     }
 }
@@ -225,7 +224,7 @@ pub(crate) fn add_loaded_clips(
                 continue;
             }
             if let Some(file) = files.get(file) {
-                ids.insert(name.clone(), actor.bound.mixer.add_clip(file.0.clone()));
+                ids.insert(name.clone(), actor.bound.mixer_mut().add_clip(file.0.clone()));
             }
         }
     }
@@ -252,8 +251,8 @@ pub(crate) fn play_selected(
         let actor = &mut *actor;
         match state.animation.as_deref().and_then(|name| Some((name, clips.get(name)?))) {
             None => {
-                actor.bound.mixer.stop(BODY);
-                actor.bound.mixer.stop(BODY_ONCE);
+                actor.bound.mixer_mut().stop(BODY);
+                actor.bound.mixer_mut().stop(BODY_ONCE);
                 actor.under = None;
             }
             Some((name, clip)) => {
@@ -266,10 +265,10 @@ pub(crate) fn play_selected(
                     ClipMode::Once => Mode::Once,
                 };
                 if mode == Mode::Once {
-                    actor.bound.mixer.play(BODY_ONCE, id, mode);
+                    actor.bound.mixer_mut().play(BODY_ONCE, id, mode);
                 } else {
-                    actor.bound.mixer.play(BODY, id, mode);
-                    actor.bound.mixer.stop(BODY_ONCE);
+                    actor.bound.mixer_mut().play(BODY, id, mode);
+                    actor.bound.mixer_mut().stop(BODY_ONCE);
                     actor.under = Some(name.to_string());
                 }
             }
@@ -304,7 +303,7 @@ pub(crate) fn play_expression(
         let actor = &mut *actor;
         let playable: Vec<String> = (actor.expressions.iter())
             .filter(|(_, id)| {
-                let clip = actor.bound.mixer.clip(**id);
+                let clip = actor.bound.mixer().clip(**id);
                 clip.shape_keys.iter().any(|(name, _)| keys.names.contains(name))
             })
             .map(|(name, _)| name.clone())
@@ -318,8 +317,8 @@ pub(crate) fn play_expression(
             continue;
         }
         match wanted.and_then(|name| actor.expressions.get(name)) {
-            Some(&id) => actor.bound.mixer.play(FACE, id, Mode::Timeline),
-            None => actor.bound.mixer.stop(FACE),
+            Some(&id) => actor.bound.mixer_mut().play(FACE, id, Mode::Timeline),
+            None => actor.bound.mixer_mut().stop(FACE),
         }
         actor.face = wanted.map(str::to_string);
     }
@@ -343,16 +342,10 @@ pub(crate) fn mix_character(
             continue;
         };
         let actor = &mut *actor;
-        actor.bound.events.clear();
-        actor.bound.mixer.update(timeline.seconds, time.delta_secs(), &mut actor.bound.events);
+        actor.bound.advance(timeline.seconds, time.delta_secs());
+        actor.bound.write_pose(&mut transforms);
 
-        for (&entity, pose) in actor.bound.nodes.iter().zip(&actor.bound.mixer.pose().nodes) {
-            if let Ok(mut transform) = transforms.get_mut(entity) {
-                transform.set_if_neq(to_bevy(pose));
-            }
-        }
-
-        for event in &actor.bound.events {
+        for event in actor.bound.events() {
             match *event {
                 Event::Finished { slot: BODY_ONCE, .. } => {
                     state.animation = actor.under.clone();
