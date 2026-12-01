@@ -40,6 +40,8 @@ pub use render::ShadowQuality;
 pub use render::ShadowUpdates;
 pub use render::StrokeStrength;
 pub use render::StrokeWidth;
+pub use resources::SavedResources;
+pub use resources::saved_resources_changed;
 pub use screen::ChosenMonitor;
 pub use screen::MonitorEntry;
 pub use screen::Monitors;

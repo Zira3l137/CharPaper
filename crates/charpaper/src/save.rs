@@ -5,14 +5,10 @@ use bevy::prelude::*;
 use bevy::window::ExitSystems;
 use charpaper_scene::StageMemories;
 use charpaper_scene::stage_memory_changed;
-use charpaper_settings::Hearing;
 use charpaper_settings::Loaded;
-use charpaper_settings::RenderSettings;
+use charpaper_settings::SavedResources;
 use charpaper_settings::SavedState;
-use charpaper_settings::ScreenSettings;
-use charpaper_settings::SystemSettings;
-use charpaper_settings::UiState;
-use charpaper_settings::Volumes;
+use charpaper_settings::saved_resources_changed;
 
 // How long changes must stop before they are written, so stepping a setting with the wheel
 // writes the file once rather than on every step.
@@ -34,15 +30,7 @@ impl Plugin for StatePlugin {
             app.add_systems(
                 Last,
                 (
-                    note_change.run_if(
-                        stage_memory_changed
-                            .or_eager(resource_changed::<SystemSettings>)
-                            .or_eager(resource_changed::<UiState>)
-                            .or_eager(resource_changed::<RenderSettings>)
-                            .or_eager(resource_changed::<ScreenSettings>)
-                            .or_eager(resource_changed::<Volumes>)
-                            .or_eager(resource_changed::<Hearing>),
-                    ),
+                    note_change.run_if(stage_memory_changed.or_eager(saved_resources_changed)),
                     save_settled.after(ExitSystems),
                 )
                     .chain(),
@@ -127,24 +115,10 @@ fn report_problem(mut file: ResMut<StateFile>) {
 fn note_change(
     time: Res<Time<Real>>,
     mut file: ResMut<StateFile>,
-    system: Res<SystemSettings>,
-    ui: Res<UiState>,
-    render: Res<RenderSettings>,
-    screen: Res<ScreenSettings>,
-    volumes: Res<Volumes>,
-    hearing: Res<Hearing>,
+    settings: SavedResources,
     stages: StageMemories,
 ) {
-    let next = SavedState {
-        system: system.clone(),
-        ui: ui.clone(),
-        render: render.clone(),
-        screen: screen.clone(),
-        audio: volumes.clone(),
-        hearing: hearing.clone(),
-        stages: stages.all(),
-    };
-    file.note_change(next, time.elapsed());
+    file.note_change(settings.snapshot(stages.all()), time.elapsed());
 }
 
 // Quitting writes at once: the app is gone before the settle time is up.
@@ -162,6 +136,7 @@ mod tests {
 
     use super::*;
     use bevy::window::ExitCondition;
+    use charpaper_settings::Volumes;
 
     struct Fixture(PathBuf);
 
