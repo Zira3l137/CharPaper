@@ -121,16 +121,16 @@ impl Fixture {
         let _ = fs::remove_dir_all(&root);
         let fixture = Self(root);
         fixture.write("suite.toml", manifest);
-        fixture.write("aki.gltf", &model());
+        fixture.write("aki.gltf", model());
         fixture.write("clips/idle.json", "read by the app");
         fixture.write("clips/idle.glb", "read by the app");
-        fixture.write("skins/casual.gltf", &outfit());
-        fixture.write("skins/dress.gltf", &outfit());
+        fixture.write("skins/casual.gltf", outfit());
+        fixture.write("skins/dress.gltf", outfit());
         fixture.write("skins/notes.txt", "ignored");
         fixture.write("skins/textures/ignored.gltf", "not a skin");
-        fixture.write("cameras/closeup.gltf", &camera(&["Dolly"]));
-        fixture.write("cameras/wide.gltf", &camera(&[]));
-        fixture.write("environment/stage.gltf", &lit_scene());
+        fixture.write("cameras/closeup.gltf", camera(&["Dolly"]));
+        fixture.write("cameras/wide.gltf", camera(&[]));
+        fixture.write("environment/stage.gltf", lit_scene());
         fixture
     }
 
@@ -187,14 +187,13 @@ fn comparable(suite: &Suite) -> String {
             environment.panorama = None;
         }
     }
-    let Suite { root: _, files: _, .. } = &suite;
     format!("{:?}", (&suite.name, &suite.model, suite.model_is_skin, &suite.timeline))
         + &format!("{:?}", (&suite.clips, &suite.default_clip, &suite.expressions))
         + &format!("{:?}", (&suite.skins, &suite.default_skin, &suite.cameras))
         + &format!("{:?}", (&suite.default_camera, &suite.environments, &suite.default_environment))
         + &format!("{:?}", (&suite.luts, &suite.post, &suite.camera, &suite.gaze))
         + &format!("{:?}", (&suite.hotspots, &suite.physics, &suite.blended))
-        + &format!("{:?}", &suite.faces_camera)
+        + &format!("{:?}", suite.faces_camera)
 }
 
 impl Drop for Fixture {
@@ -402,7 +401,7 @@ fn environments_come_from_scenes_and_map_folders() {
     let manifest =
         "schema = 2\n[environment]\ndefault = \"room\"\n[environments.room]\nexposure = 2.0";
     let fixture = Fixture::new("environments", manifest);
-    fixture.write("environment/room.gltf", &camera(&[]));
+    fixture.write("environment/room.gltf", camera(&[]));
     fixture.write("environment/room/diffuse.ktx2", ktx2(6, 1, 0));
     fixture.write("environment/room/specular.ktx2", ktx2(6, 8, 2));
     fixture.write("environment/sky/skybox.ktx2", ktx2(6, 1, 0));
@@ -426,7 +425,7 @@ fn environments_come_from_scenes_and_map_folders() {
 #[test]
 fn environment_folders_bring_their_music_and_ambience() {
     let fixture = Fixture::new("environment-sound", "schema = 2");
-    fixture.write("environment/room.gltf", &camera(&[]));
+    fixture.write("environment/room.gltf", camera(&[]));
     fixture.write("environment/room/ambience.ogg", "rain");
     fixture.write("environment/room/music/02_night.ogg", "second");
     fixture.write("environment/room/music/01_day.ogg", "first");
@@ -478,7 +477,7 @@ density = 0.2
 radius = 0.1
 "#;
     let fixture = Fixture::new("fog", manifest);
-    fixture.write("environment/foggy.gltf", &foggy_scene());
+    fixture.write("environment/foggy.gltf", foggy_scene());
     let suite = fixture.load().unwrap();
     let foggy = &suite.environments[0];
     assert_eq!(foggy.settings.fog["Mist"].density, Some(0.2));
@@ -608,7 +607,7 @@ fn camera_pair() -> String {
 #[test]
 fn a_camera_file_may_hold_several_cameras_and_a_glb_one_a_clip() {
     let fixture = Fixture::new("camera-pair", "schema = 2");
-    fixture.write("cameras/pair.gltf", &camera_pair());
+    fixture.write("cameras/pair.gltf", camera_pair());
     let suite = fixture.load().unwrap();
 
     let names: Vec<&str> = suite.cameras.iter().map(|c| c.name.as_str()).collect();
@@ -627,7 +626,7 @@ fn a_camera_file_may_hold_several_cameras_and_a_glb_one_a_clip() {
     let dolly = suite.cameras.iter().find(|c| c.name == "dolly").unwrap();
     assert_eq!(dolly.clip.as_deref(), Some(Path::new("cameras/dolly.json")));
 
-    fixture.write("cameras/Front.gltf", &camera(&[]));
+    fixture.write("cameras/Front.gltf", camera(&[]));
     let err = fixture.load().unwrap_err();
     assert!(err.to_string().contains("camera \"Front\" is named twice"), "{err}");
 }

@@ -1,4 +1,5 @@
 use std::fs;
+use std::path::Path;
 use std::path::PathBuf;
 
 use charpaper_bake::BakeSettings;
@@ -10,7 +11,7 @@ use image::Rgb32FImage;
 const SETTINGS: BakeSettings =
     BakeSettings { skybox_size: 16, specular_size: 8, specular_samples: 16, diffuse_size: 4 };
 
-fn panorama(folder: &PathBuf) -> PathBuf {
+fn panorama(folder: &Path) -> PathBuf {
     let (width, height) = (128, 64);
     let image = Rgb32FImage::from_fn(width, height, |x, y| {
         let sun = (x as i32 - 64).abs() <= 1 && (y as i32 - 26).abs() <= 1;

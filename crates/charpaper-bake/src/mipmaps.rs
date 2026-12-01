@@ -248,8 +248,8 @@ mod tests {
         let data = with_mipmaps(texels.clone().collect(), layout, Some(0.5));
         let plain = with_mipmaps(texels.collect(), layout, None);
         let passing = |bytes: &[u8]| {
-            let alphas: Vec<u8> = bytes.chunks_exact(4).map(|t| t[3]).collect();
-            alphas.iter().filter(|&&a| a >= 128).count() as f64 / alphas.len() as f64
+            let (texels, _) = bytes.as_chunks::<4>();
+            texels.iter().filter(|texel| texel[3] >= 128).count() as f64 / texels.len() as f64
         };
         let full = passing(level(&data, layout, 0));
         for index in 1..5 {
