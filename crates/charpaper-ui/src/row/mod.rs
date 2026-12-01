@@ -1,5 +1,6 @@
 mod refresh;
 mod scrub;
+mod value;
 mod wheel;
 mod widgets;
 
@@ -20,6 +21,8 @@ use crate::theme::Fill;
 use crate::widgets::*;
 
 pub(crate) use refresh::rows_need_refresh;
+use value::fraction;
+pub(crate) use value::{Change, Scale, Step, flip, pick, step_stops, stepped};
 
 use widgets::Choose;
 use widgets::Drawer;
@@ -126,37 +129,7 @@ impl Shown {
     }
 }
 
-// Steps through a row's values.
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct Step {
-    pub change: Change,
-    // From the wheel or a held arrow rather than a single click.
-    pub continuous: bool,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) enum Change {
-    // Places to move, forward when positive.
-    By(i32),
-    // A choice picked straight from a list, by its place in it.
-    To(usize),
-}
-
 impl Step {
-    // A click goes round from the last value to the first; spinning the wheel stops at the end
-    // instead of landing back where it started.
-    pub(crate) fn wraps(&self) -> bool {
-        !self.continuous
-    }
-
-    // How far a number moves. A number is never picked from a list, so a pick moves it nowhere.
-    pub(crate) fn by(&self) -> i32 {
-        match self.change {
-            Change::By(by) => by,
-            Change::To(_) => 0,
-        }
-    }
-
     // A command, which gets the whole world, as the row's `change` wants. Nothing happens if the
     // row is gone meanwhile, with its panel.
     pub(crate) fn on(self, row: Entity) -> impl Command {
@@ -218,12 +191,6 @@ pub(crate) fn balance(text: impl Into<String>, value: f32, min: f32, max: f32) -
     Shown::Number { text: text.into(), fill: fraction(value, min, max), centered: true }
 }
 
-// max and min rather than clamp: they turn a NaN, say from the log of a zero, into 0.
-#[allow(clippy::manual_clamp)]
-fn fraction(value: f32, min: f32, max: f32) -> f32 {
-    if max > min { ((value - min) / (max - min)).max(0.0).min(1.0) } else { 0.0 }
-}
-
 pub(crate) fn choice<T: PartialEq>(
     options: &[T],
     current: &T,
@@ -256,46 +223,7 @@ pub(crate) fn name(option: &Option<String>) -> String {
     option.clone().unwrap_or_else(|| "-".into())
 }
 
-// The option the step lands on. Moving by places goes round past either end when the step
-// wraps and stops there otherwise. An unknown current value moves to the first option.
-pub(crate) fn stepped<T: PartialEq + Clone>(options: &[T], current: &T, step: &Step) -> Option<T> {
-    let len = options.len() as i32;
-    let index = match (step.change, options.iter().position(|o| o == current)) {
-        (Change::To(index), _) => index as i32,
-        (Change::By(by), Some(i)) if step.wraps() => (i as i32 + by).rem_euclid(len),
-        (Change::By(by), Some(i)) => (i as i32 + by).clamp(0, len - 1),
-        (Change::By(_), None) => 0,
-    };
-    options.get(index as usize).cloned()
-}
-
-pub(crate) fn pick<T: PartialEq + Clone>(options: &[T], value: &mut T, step: &Step) {
-    if let Some(next) = stepped(options, value, step) {
-        *value = next;
-    }
-}
-
-// A switch is a list of Off and On: a click flips it, going up turns it on, going down off.
-pub(crate) fn flip(on: &mut bool, step: &Step) {
-    pick(&[false, true], on, step);
-}
-
-// How a number moves: `step` a place, between `min` and `max`, rounded to `1 / per_unit` so
-// that repeated steps don't drift into values like 0.15000001.
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct Scale {
-    pub step: f32,
-    pub min: f32,
-    pub max: f32,
-    pub per_unit: f32,
-}
-
 impl Scale {
-    pub(crate) fn nudge(self, value: f32, step: &Step) -> f32 {
-        let next = (value + step.by() as f32 * self.step).clamp(self.min, self.max);
-        (next * self.per_unit).round() / self.per_unit
-    }
-
     pub(crate) fn number(self, text: impl Into<String>, value: f32) -> Shown {
         number(text, value, self.min, self.max)
     }

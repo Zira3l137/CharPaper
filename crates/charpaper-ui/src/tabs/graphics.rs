@@ -1286,16 +1286,3 @@ fn on_click(
         restore.write(RestoreLook);
     }
 }
-
-// A value between stops, like one typed into suite.toml, moves to the next stop. Stops at the
-// ends rather than going round.
-fn step_stops(stops: &[f32], current: f32, by: i32) -> f32 {
-    (0..by.unsigned_abs()).fold(current, |value, _| {
-        let next = if by > 0 {
-            stops.iter().copied().find(|&s| s > value * 1.001)
-        } else {
-            stops.iter().rev().copied().find(|&s| s < value * 0.999)
-        };
-        next.unwrap_or(value)
-    })
-}
