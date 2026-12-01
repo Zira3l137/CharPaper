@@ -32,6 +32,7 @@ use charpaper_suite::Tonemapping;
 use i18n_embed::fluent::FluentLanguageLoader;
 use i18n_embed_fl::fl;
 
+use super::look::edit_environment;
 use super::look::edit_look;
 use super::look::resolved;
 use crate::panel::new_panel;
@@ -225,7 +226,7 @@ fn gated(world: &mut World, allowed: fn(&mut Allowed) -> &mut bool, step: &Step)
 }
 
 fn strength(l: &FluentLanguageLoader, value: f32, scale: Scale) -> Shown {
-    let text = if value <= 0.0 { on_off(l, false) } else { percent(value / scale.max) };
+    let text = off_or_percent(l, value / scale.max);
     scale.number(text, value)
 }
 
@@ -265,13 +266,10 @@ fn light() -> impl Bundle {
                     Some(number(text, strength.max(min).ln(), min.ln(), max.ln()).when(lit))
                 },
                 change: |w, step| {
-                    edit_look(w, |look, current, environment| {
-                        if let Some(name) = environment {
-                            let strength =
-                                step_stops(&SKY_STRENGTH_STOPS, current.sky_strength, step.by());
-                            look.environments.entry(name.into()).or_default().sky_strength =
-                                Some(strength);
-                        }
+                    edit_environment(w, |environment, current| {
+                        let strength =
+                            step_stops(&SKY_STRENGTH_STOPS, current.sky_strength, step.by());
+                        environment.sky_strength = Some(strength);
                     });
                 },
             }
@@ -286,15 +284,11 @@ fn light() -> impl Bundle {
                     Some(balance(format!("{turn:.0}°"), turn, -180.0, 180.0).when(lit))
                 },
                 change: |w, step| {
-                    edit_look(w, |look, current, environment| {
-                        if let Some(name) = environment {
-                            let turned =
-                                current.sky_rotation_deg + SKY_TURN_STEP * step.by() as f32;
-                            // Into (-180, 180], so 180 and -180 aren't two stops.
-                            let turn = 180.0 - (180.0 - turned).rem_euclid(360.0);
-                            look.environments.entry(name.into()).or_default().sky_rotation_deg =
-                                Some(turn);
-                        }
+                    edit_environment(w, |environment, current| {
+                        let turned = current.sky_rotation_deg + SKY_TURN_STEP * step.by() as f32;
+                        // Into (-180, 180], so 180 and -180 aren't two stops.
+                        let turn = 180.0 - (180.0 - turned).rem_euclid(360.0);
+                        environment.sky_rotation_deg = Some(turn);
                     });
                 },
             }
@@ -308,13 +302,8 @@ fn light() -> impl Bundle {
                     Some(switch(l, resolved(w)?.sun_follows_sky).when(both))
                 },
                 change: |w, step| {
-                    edit_look(w, |look, current, environment| {
-                        if let Some(name) = environment {
-                            let mut follows = current.sun_follows_sky;
-                            flip(&mut follows, step);
-                            look.environments.entry(name.into()).or_default().sun_follows_sky =
-                                Some(follows);
-                        }
+                    edit_environment(w, |environment, current| {
+                        environment.sun_follows_sky = Some(flipped(current.sun_follows_sky, step));
                     });
                 },
             }
@@ -325,16 +314,12 @@ fn light() -> impl Bundle {
                 show: |w, l| {
                     let sky = shown_environment(w).is_some_and(|e| e.sky().is_some());
                     let background = resolved(w)?.background;
-                    let text =
-                        if background <= 0.0 { on_off(l, false) } else { percent(background) };
+                    let text = off_or_percent(l, background);
                     Some(BACKGROUND.number(text, background).when(sky))
                 },
                 change: |w, step| {
-                    edit_look(w, |look, current, environment| {
-                        if let Some(name) = environment {
-                            look.environments.entry(name.into()).or_default().background =
-                                Some(BACKGROUND.nudge(current.background, step));
-                        }
+                    edit_environment(w, |environment, current| {
+                        environment.background = Some(BACKGROUND.nudge(current.background, step));
                     });
                 },
             }
@@ -347,17 +332,14 @@ fn light() -> impl Bundle {
                     let blurrable = shown_environment(w).is_some_and(|e| e.reflections().is_some());
                     let resolved = resolved(w)?;
                     let blur = resolved.background_blur;
-                    let text = if blur <= 0.0 { on_off(l, false) } else { percent(blur) };
+                    let text = off_or_percent(l, blur);
                     let shown = blurrable && resolved.background > 0.0;
                     Some(BACKGROUND_BLUR.number(text, blur).when(shown))
                 },
                 change: |w, step| {
-                    edit_look(w, |look, current, environment| {
-                        if let Some(name) = environment {
-                            let blur = BACKGROUND_BLUR.nudge(current.background_blur, step);
-                            look.environments.entry(name.into()).or_default().background_blur =
-                                Some(BackgroundBlur(blur));
-                        }
+                    edit_environment(w, |environment, current| {
+                        let blur = BACKGROUND_BLUR.nudge(current.background_blur, step);
+                        environment.background_blur = Some(BackgroundBlur(blur));
                     });
                 },
             }
@@ -370,13 +352,8 @@ fn light() -> impl Bundle {
                     Some(switch(l, resolved(w)?.shadows).when(scene))
                 },
                 change: |w, step| {
-                    edit_look(w, |look, current, environment| {
-                        if let Some(name) = environment {
-                            let mut shadows = current.shadows;
-                            flip(&mut shadows, step);
-                            look.environments.entry(name.into()).or_default().shadows =
-                                Some(shadows);
-                        }
+                    edit_environment(w, |environment, current| {
+                        environment.shadows = Some(flipped(current.shadows, step));
                     });
                 },
             }
@@ -1229,7 +1206,7 @@ fn color_summary(w: &World, _: &FluentLanguageLoader) -> Option<String> {
 
 fn bloom_summary(w: &World, l: &FluentLanguageLoader) -> Option<String> {
     let bloom = showing(w, resolved(w)?.bloom, |a| a.bloom);
-    Some(if bloom > 0.0 { percent(bloom / BLOOM.max) } else { on_off(l, false) })
+    Some(off_or_percent(l, bloom.max(0.0) / BLOOM.max))
 }
 
 fn depth_of_field_summary(w: &World, l: &FluentLanguageLoader) -> Option<String> {

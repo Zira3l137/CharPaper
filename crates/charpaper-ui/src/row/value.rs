@@ -57,7 +57,11 @@ pub(crate) fn pick<T: PartialEq + Clone>(options: &[T], value: &mut T, step: &St
 
 // A switch is a list of Off and On: a click flips it, going up turns it on, going down off.
 pub(crate) fn flip(on: &mut bool, step: &Step) {
-    pick(&[false, true], on, step);
+    *on = flipped(*on, step);
+}
+
+pub(crate) fn flipped(on: bool, step: &Step) -> bool {
+    stepped(&[false, true], &on, step).unwrap_or(on)
 }
 
 // How a number moves: `step` a place, between `min` and `max`, rounded to `1 / per_unit` so

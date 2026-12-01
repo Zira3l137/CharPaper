@@ -3,6 +3,7 @@ use charpaper_scene::ActiveLook;
 use charpaper_scene::ActiveSuite;
 use charpaper_scene::CharacterState;
 use charpaper_suite::Environment;
+use charpaper_suite::EnvironmentEntry;
 use charpaper_suite::Look;
 use charpaper_suite::ResolvedLook;
 
@@ -38,4 +39,18 @@ pub(super) fn edit_look(
     };
     let resolved = ResolvedLook::new(&look.0, environment.as_deref());
     edit(&mut look.0, &resolved, environment.as_deref());
+}
+
+// Environment edits only have a destination once an environment is chosen.
+pub(super) fn edit_environment(
+    world: &mut World,
+    edit: impl FnOnce(&mut EnvironmentEntry, &ResolvedLook),
+) {
+    let Some(name) = world.focused::<CharacterState>().and_then(|s| s.environment.clone()) else {
+        return;
+    };
+    world.edit(|look: &mut ActiveLook| {
+        let current = ResolvedLook::new(&look.0, Some(&name));
+        edit(look.environments.entry(name).or_default(), &current);
+    });
 }

@@ -22,7 +22,7 @@ use crate::widgets::*;
 
 pub(crate) use refresh::rows_need_refresh;
 use value::fraction;
-pub(crate) use value::{Change, Scale, Step, flip, pick, step_stops, stepped};
+pub(crate) use value::{Change, Scale, Step, flip, flipped, pick, step_stops, stepped};
 
 use widgets::Choose;
 use widgets::Drawer;
@@ -210,6 +210,10 @@ pub(crate) fn on_off(locale: &FluentLanguageLoader, on: bool) -> String {
 
 pub(crate) fn percent(fraction: f32) -> String {
     format!("{:.0}%", fraction * 100.0)
+}
+
+pub(crate) fn off_or_percent(locale: &FluentLanguageLoader, amount: f32) -> String {
+    if amount <= 0.0 { on_off(locale, false) } else { percent(amount) }
 }
 
 // With a sign, and none on zero, which also keeps a rounded -0 from showing.
