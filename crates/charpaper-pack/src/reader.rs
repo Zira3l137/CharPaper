@@ -1,4 +1,5 @@
 use std::fs::File;
+use std::io;
 use std::io::Read;
 use std::io::Seek;
 use std::io::SeekFrom;
@@ -8,11 +9,14 @@ use std::sync::Arc;
 use std::sync::RwLock;
 
 use crate::error::PackError;
+use crate::error::check_limit;
 use crate::format::ContentHash;
 use crate::format::Entry;
 use crate::format::HEADER_LEN;
 use crate::format::Header;
 use crate::format::HeaderProblem;
+use crate::format::MAX_ENTRY_LEN;
+use crate::format::MAX_INDEX_LEN;
 use crate::format::Method;
 use crate::format::PackId;
 use crate::format::decode_index;
@@ -39,15 +43,18 @@ impl Pack {
         if header.index_offset < HEADER_LEN || index_end != Some(file_len) {
             return Err(damaged("its index isn't where the header says".into()));
         }
-        // The length matches the file's, so this can't ask for more memory than the file has.
-        let mut index = vec![0; header.index_len as usize];
+        check_limit(&path, "index", header.index_len, MAX_INDEX_LEN)?;
         file.seek(SeekFrom::Start(header.index_offset))
-            .and_then(|_| file.read_exact(&mut index))
             .map_err(|source| read_error(&path, source))?;
+        let index =
+            read_bytes(file, header.index_len).map_err(|source| read_error(&path, source))?;
         if PackId::of_index(&index) != header.id {
             return Err(damaged("its index doesn't match its id".into()));
         }
         let entries = decode_index(&index, &header).map_err(damaged)?;
+        for entry in &entries {
+            check_limit(&path, &entry.path, entry.stored.max(entry.size), MAX_ENTRY_LEN)?;
+        }
         Ok(Self { path, id: header.id, entries })
     }
 
@@ -117,9 +124,9 @@ impl Pack {
     /// A damaged file shows as an `io::Error` from the reader.
     pub fn reader(&self, path: &str) -> Result<Box<dyn Read + Send>, PackError> {
         let entry = self.find(path)?;
-        let PackFile { mut file, .. } = self.file()?;
-        file.seek(SeekFrom::Start(entry.offset)).map_err(|e| read_error(&self.path, e))?;
-        let stored = file.take(entry.stored);
+        let mut file = self.file()?;
+        file.seek_entry(entry)?;
+        let stored = file.file.take(entry.stored);
         Ok(match entry.method {
             Method::Stored => Box::new(stored),
             Method::Zstd => Box::new(
@@ -136,10 +143,12 @@ impl Pack {
     /// Opens the file for several reads, after checking it's still this pack.
     pub fn file(&self) -> Result<PackFile<'_>, PackError> {
         let mut file = open(&self.path)?;
-        if read_header(&mut file, &self.path)?.id != self.id {
+        let header = read_header(&mut file, &self.path)?;
+        if header.id != self.id {
             return Err(PackError::Replaced(self.path.clone()));
         }
-        Ok(PackFile { pack: self, file })
+        let file_len = file.metadata().map_err(|source| read_error(&self.path, source))?.len();
+        Ok(PackFile { pack: self, file, data_end: header.index_offset.min(file_len) })
     }
 
     /// Reads every file and checks it against its hash.
@@ -162,6 +171,7 @@ impl Pack {
 pub struct PackFile<'a> {
     pack: &'a Pack,
     file: File,
+    data_end: u64,
 }
 
 impl PackFile<'_> {
@@ -172,11 +182,17 @@ impl PackFile<'_> {
         match entry.method {
             Method::Stored => Ok(stored),
             Method::Zstd => {
-                let damaged = || self.pack.damaged(format!("{:?} doesn't unpack", entry.path));
-                let size = usize::try_from(entry.size).map_err(|_| damaged())?;
-                let bytes = zstd::bulk::decompress(&stored, size).map_err(|_| damaged())?;
+                let damaged =
+                    |error| self.pack.damaged(format!("{:?} doesn't unpack: {error}", entry.path));
+                let size = byte_count(entry.size).map_err(damaged)?;
+                let mut bytes = reserve_bytes(size).map_err(|e| read_error(&self.pack.path, e))?;
+                zstd::bulk::Decompressor::new()
+                    .and_then(|mut decoder| decoder.decompress_to_buffer(&stored, &mut bytes))
+                    .map_err(damaged)?;
                 if bytes.len() != size {
-                    return Err(damaged());
+                    return Err(self
+                        .pack
+                        .damaged(format!("{:?} has the wrong unpacked size", entry.path)));
                 }
                 Ok(bytes)
             }
@@ -185,14 +201,37 @@ impl PackFile<'_> {
 
     /// The bytes as they are in the pack, still compressed if they were.
     pub fn read_stored(&mut self, entry: &Entry) -> Result<Vec<u8>, PackError> {
-        let path = &self.pack.path;
-        let mut bytes = vec![0; entry.stored as usize];
+        self.seek_entry(entry)?;
+        read_bytes(&mut self.file, entry.stored)
+            .map_err(|source| read_error(&self.pack.path, source))
+    }
+
+    fn seek_entry(&mut self, entry: &Entry) -> Result<(), PackError> {
+        entry.check_bounds(self.data_end).map_err(|problem| self.pack.damaged(problem))?;
+        check_limit(&self.pack.path, &entry.path, entry.stored.max(entry.size), MAX_ENTRY_LEN)?;
         self.file
             .seek(SeekFrom::Start(entry.offset))
-            .and_then(|_| self.file.read_exact(&mut bytes))
-            .map_err(|source| read_error(path, source))?;
-        Ok(bytes)
+            .map_err(|source| read_error(&self.pack.path, source))?;
+        Ok(())
     }
+}
+
+pub(crate) fn read_bytes(mut reader: impl Read, len: u64) -> io::Result<Vec<u8>> {
+    let len = byte_count(len)?;
+    let mut bytes = reserve_bytes(len)?;
+    bytes.resize(len, 0);
+    reader.read_exact(&mut bytes)?;
+    Ok(bytes)
+}
+
+fn byte_count(len: u64) -> io::Result<usize> {
+    usize::try_from(len).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
+}
+
+fn reserve_bytes(len: usize) -> io::Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    bytes.try_reserve_exact(len).map_err(|e| io::Error::new(io::ErrorKind::OutOfMemory, e))?;
+    Ok(bytes)
 }
 
 fn open(path: &Path) -> Result<File, PackError> {

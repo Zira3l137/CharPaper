@@ -4,7 +4,9 @@ use std::collections::HashMap;
 use std::collections::btree_map;
 use std::fs;
 use std::fs::File;
+use std::io;
 use std::io::BufWriter;
+use std::io::Read;
 use std::io::Seek;
 use std::io::SeekFrom;
 use std::io::Write;
@@ -16,17 +18,22 @@ use zstd::bulk::Compressor;
 use zstd::zstd_safe::CParameter;
 
 use crate::error::PackError;
+use crate::error::check_limit;
 use crate::format::ALIGN;
 use crate::format::ContentHash;
+use crate::format::ENTRY_FIXED_LEN;
 use crate::format::Entry;
 use crate::format::HEADER_LEN;
 use crate::format::Header;
+use crate::format::MAX_ENTRY_LEN;
+use crate::format::MAX_INDEX_LEN;
 use crate::format::Method;
 use crate::format::PackId;
 use crate::format::encode_index;
 use crate::path::check_path;
 use crate::path::pack_path;
 use crate::reader::Pack;
+use crate::reader::read_bytes;
 
 /// On mesh data it squeezes about as well as 9 at twice the speed: over 100 MB a second a
 /// core.
@@ -166,6 +173,8 @@ impl PackWriter {
         mut progress: impl FnMut(Progress) -> ControlFlow<()>,
     ) -> Result<Summary, PackError> {
         let out = out.as_ref();
+        let index_len = self.files.keys().map(|name| (ENTRY_FIXED_LEN + name.len()) as u64).sum();
+        check_limit(out, "index", index_len, MAX_INDEX_LEN)?;
         check_case(&self.files)?;
         let mut partial = out.as_os_str().to_owned();
         partial.push(".part");
@@ -208,11 +217,11 @@ impl PackWriter {
             let contents: Option<Cow<[u8]>> = match source {
                 Source::Kept(_) => None,
                 Source::Bytes(bytes) => Some(Cow::Borrowed(bytes)),
-                Source::Disk(file) => Some(Cow::Owned(
-                    fs::read(file)
-                        .map_err(|source| PackError::Read { path: file.clone(), source })?,
-                )),
+                Source::Disk(file) => Some(Cow::Owned(read_source(file, name)?)),
             };
+            if let Some(bytes) = &contents {
+                check_limit(path, name, bytes.len() as u64, MAX_ENTRY_LEN)?;
+            }
             let (hash, size) = match (source, &contents) {
                 (Source::Kept(entry), _) => (entry.hash, entry.size),
                 (_, Some(bytes)) => (ContentHash::of(bytes), bytes.len() as u64),
@@ -268,6 +277,21 @@ impl PackWriter {
         let _ = progress(Progress { path: None, done: summary.files, total: summary.files });
         Ok(summary)
     }
+}
+
+fn read_source(path: &Path, name: &str) -> Result<Vec<u8>, PackError> {
+    let read_error = |source| PackError::Read { path: path.into(), source };
+    let mut source = File::open(path).map_err(read_error)?;
+    let len = source.metadata().map_err(read_error)?.len();
+    check_limit(path, name, len, MAX_ENTRY_LEN)?;
+    let bytes = read_bytes(&mut source, len).map_err(read_error)?;
+    if source.read(&mut [0]).map_err(read_error)? != 0 {
+        return Err(read_error(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "file grew during packing",
+        )));
+    }
+    Ok(bytes)
 }
 
 fn compressor(level: i32) -> std::io::Result<Compressor<'static>> {

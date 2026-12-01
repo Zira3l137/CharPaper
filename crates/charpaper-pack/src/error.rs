@@ -1,3 +1,4 @@
+use std::path::Path;
 use std::path::PathBuf;
 
 use thiserror::Error;
@@ -29,6 +30,9 @@ pub enum PackError {
     #[error("{path} is damaged: {problem}; export the suite again")]
     Damaged { path: PathBuf, problem: String },
 
+    #[error("{path}: {item:?} is {size} bytes, above the CharPaper pack limit of {limit} bytes")]
+    TooLarge { path: PathBuf, item: String, size: u64, limit: u64 },
+
     #[error("{0} was replaced while it was open, so it has to be opened again")]
     Replaced(PathBuf),
 
@@ -46,4 +50,11 @@ pub enum PackError {
 
     #[error("packing was stopped")]
     Stopped,
+}
+
+pub(crate) fn check_limit(path: &Path, item: &str, size: u64, limit: u64) -> Result<(), PackError> {
+    if size > limit {
+        return Err(PackError::TooLarge { path: path.into(), item: item.into(), size, limit });
+    }
+    Ok(())
 }

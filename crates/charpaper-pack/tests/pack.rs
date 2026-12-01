@@ -328,6 +328,43 @@ fn entry_ranges_and_sizes_must_agree() {
 }
 
 #[test]
+fn an_index_over_the_limit_is_rejected_before_it_is_read() {
+    let out = suite(&folder("index-limit"));
+    let limit = 16 * 1024 * 1024u64;
+    let mut header = fs::read(&out).unwrap()[..48].to_vec();
+    header[16..24].copy_from_slice(&48u64.to_le_bytes());
+    header[24..32].copy_from_slice(&(limit + 1).to_le_bytes());
+    fs::write(&out, header).unwrap();
+    fs::OpenOptions::new().write(true).open(&out).unwrap().set_len(48 + limit + 1).unwrap();
+    assert!(matches!(Pack::open(&out), Err(PackError::TooLarge { item, .. }) if item == "index"));
+}
+
+#[test]
+fn an_entry_over_the_limit_is_refused() {
+    let out = suite(&folder("entry-limit"));
+    let mut bytes = fs::read(&out).unwrap();
+    let at = first_entry_fields(&bytes) + 16;
+    let too_large = 512 * 1024 * 1024u64 + 1;
+    bytes[at..at + 8].copy_from_slice(&too_large.to_le_bytes());
+    update_pack_id(&mut bytes);
+    fs::write(&out, bytes).unwrap();
+    assert!(matches!(
+        Pack::open(&out),
+        Err(PackError::TooLarge { item, size, .. }) if item == "clips/idle.json" && size == too_large
+    ));
+}
+
+#[test]
+fn reading_an_entry_checks_the_current_file_length() {
+    let out = suite(&folder("truncated-after-open"));
+    let pack = Pack::open(&out).unwrap();
+    let entry = pack.entry("clips/idle.json").unwrap();
+    fs::OpenOptions::new().write(true).open(&out).unwrap().set_len(entry.offset).unwrap();
+    assert!(matches!(pack.read(&entry.path), Err(PackError::Damaged { .. })));
+    assert!(matches!(pack.reader(&entry.path), Err(PackError::Damaged { .. })));
+}
+
+#[test]
 fn a_missing_file_says_so() {
     let dir = folder("missing");
     let pack = Pack::open(suite(&dir)).unwrap();

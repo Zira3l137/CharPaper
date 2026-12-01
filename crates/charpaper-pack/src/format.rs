@@ -9,7 +9,10 @@ pub(crate) const HEADER_LEN: u64 = 48;
 // Each file's data starts on this boundary. Nothing needs it yet; it keeps the door open to
 // mapping the file and handing out aligned slices later, for the cost of a few bytes.
 pub(crate) const ALIGN: u64 = 16;
-const ENTRY_FIXED_LEN: usize = 2 + 8 + 8 + 8 + 1 + 16;
+pub(crate) const ENTRY_FIXED_LEN: usize = 2 + 8 + 8 + 8 + 1 + 16;
+pub(crate) const MAX_INDEX_LEN: u64 = 16 * 1024 * 1024;
+// A 4096² RGB9E5 cubemap is 384 MiB. Budget for that size of asset per read.
+pub(crate) const MAX_ENTRY_LEN: u64 = 512 * 1024 * 1024;
 
 /// Tells two packs apart: the first 16 bytes of the BLAKE3 hash of the index. The index
 /// holds every file's offset and content hash, so a pack with any other content or layout
@@ -91,6 +94,19 @@ pub struct Entry {
     pub hash: ContentHash,
 }
 
+impl Entry {
+    pub(crate) fn check_bounds(&self, data_end: u64) -> Result<(), String> {
+        let end = self.offset.checked_add(self.stored);
+        if self.offset < HEADER_LEN || end.is_none_or(|end| end > data_end) {
+            return Err(format!("{:?} lies outside the pack's data", self.path));
+        }
+        if self.method == Method::Stored && self.stored != self.size {
+            return Err(format!("{:?} has two different sizes", self.path));
+        }
+        Ok(())
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Header {
     pub entries: u32,
@@ -155,7 +171,13 @@ pub(crate) fn encode_index(entries: &[Entry]) -> Vec<u8> {
 // Checks everything a reader leans on: sorted unique paths for the binary search, and data
 // that lies between the header and the index.
 pub(crate) fn decode_index(bytes: &[u8], header: &Header) -> Result<Vec<Entry>, String> {
-    let mut entries: Vec<Entry> = Vec::with_capacity(header.entries.min(1 << 16) as usize);
+    let count = usize::try_from(header.entries)
+        .map_err(|_| "the index has too many entries for this system".to_string())?;
+    if count > bytes.len() / (ENTRY_FIXED_LEN + 1) {
+        return Err("the index is too short for its entry count".into());
+    }
+    let mut entries: Vec<Entry> = Vec::new();
+    entries.try_reserve_exact(count).map_err(|err| format!("cannot allocate the index: {err}"))?;
     let mut rest = bytes;
     let mut take = |n: usize| -> Result<&[u8], String> {
         if rest.len() < n {
@@ -165,12 +187,11 @@ pub(crate) fn decode_index(bytes: &[u8], header: &Header) -> Result<Vec<Entry>, 
         rest = tail;
         Ok(head)
     };
-    for _ in 0..header.entries {
+    for _ in 0..count {
         let len = u16::from_le_bytes(take(2)?.try_into().unwrap()) as usize;
         let path = std::str::from_utf8(take(len)?)
-            .map_err(|_| "a path in the index isn't UTF-8".to_string())?
-            .to_string();
-        check_path(&path).map_err(|e| e.to_string())?;
+            .map_err(|_| "a path in the index isn't UTF-8".to_string())?;
+        check_path(path).map_err(|e| e.to_string())?;
         let mut u64_next = || Ok::<_, String>(u64::from_le_bytes(take(8)?.try_into().unwrap()));
         let (offset, stored, size) = (u64_next()?, u64_next()?, u64_next()?);
         let method = Method::from_code(take(1)?[0])
@@ -178,17 +199,16 @@ pub(crate) fn decode_index(bytes: &[u8], header: &Header) -> Result<Vec<Entry>, 
         let mut hash = [0; 16];
         hash.copy_from_slice(take(16)?);
 
-        let end = offset.checked_add(stored);
-        if offset < HEADER_LEN || end.is_none_or(|end| end > header.index_offset) {
-            return Err(format!("{path:?} lies outside the pack's data"));
-        }
-        if method == Method::Stored && stored != size {
-            return Err(format!("{path:?} has two different sizes"));
-        }
-        if entries.last().is_some_and(|last| last.path >= path) {
+        if entries.last().is_some_and(|last| last.path.as_str() >= path) {
             return Err("the index isn't sorted".into());
         }
-        entries.push(Entry { path, offset, stored, size, method, hash: ContentHash(hash) });
+        let mut name = String::new();
+        name.try_reserve_exact(len)
+            .map_err(|err| format!("cannot allocate an index path: {err}"))?;
+        name.push_str(path);
+        let entry = Entry { path: name, offset, stored, size, method, hash: ContentHash(hash) };
+        entry.check_bounds(header.index_offset)?;
+        entries.push(entry);
     }
     if !rest.is_empty() {
         return Err("the index has bytes left over".into());
