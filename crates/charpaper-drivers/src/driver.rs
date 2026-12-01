@@ -22,8 +22,8 @@ impl Driver {
         Ok(Self { kind: entry.kind, expression, curve: entry.curve.clone(), range: entry.range })
     }
 
-    /// The shape key's value for these variable values, in the entry's order. None when it
-    /// isn't a number, as when a variable isn't one.
+    /// Evaluate variables in the entry's order, then apply its curve and clamp to the slider range.
+    /// A non-finite scripted result enters the curve as zero. A non-finite curve result is skipped.
     pub fn evaluate(&self, variables: &[f32]) -> Option<f32> {
         let values = variables.iter().map(|&v| v as f64);
         let raw = match self.kind {

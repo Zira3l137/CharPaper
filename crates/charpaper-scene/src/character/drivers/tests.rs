@@ -86,7 +86,9 @@ fn evaluates_blenders_drivers_at_rest_and_in_pose() {
         .iter()
         .map(|entry| bind(entry, &fixture.drivers, &keys, &rest_pose).unwrap())
         .collect();
-    world.spawn(ShapeKeyDrivers { armature, drivers: in_running_order(bound) });
+    let (drivers, cyclic) = in_running_order(bound);
+    assert!(!cyclic);
+    world.spawn(ShapeKeyDrivers { armature, drivers });
 
     for sample in fixture.samples {
         for (name, &entity) in &nodes {

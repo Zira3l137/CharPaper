@@ -58,7 +58,7 @@ struct RestNode {
     entity: Entity,
     // Against its parent, and in the armature's space.
     local: Affine3A,
-    root: Affine3A,
+    armature: Affine3A,
 }
 
 // On a skin's root, so its drivers go when it does. In the order they run.
@@ -84,8 +84,7 @@ enum BoundVariable {
 
 // A bone a driver reads: one of the armature's, or a stand-in hanging still from one.
 struct Node {
-    entity: Entity,
-    // Where the stand-in sits on `entity`; none for one of the armature's own bones.
+    // The fixed offset from rest.entity to the omitted bone.
     stand_in: Option<Affine3A>,
     rest: RestNode,
     // Ties the app's axes of the bone to Blender's, for variables that read numbers off it.
@@ -94,24 +93,24 @@ struct Node {
 
 // What the system reading the pose reaches.
 struct Pose<'a, 'w, 's> {
-    root: Affine3A,
+    world_to_armature: Affine3A,
     globals: &'a Query<'w, 's, &'static GlobalTransform>,
     transforms: &'a Query<'w, 's, &'static Transform>,
 }
 
 impl Node {
     // In the armature's space.
-    fn now(&self, pose: &Pose) -> Option<Affine3A> {
-        let global = pose.globals.get(self.entity).ok()?.affine();
-        Some(pose.root * global * self.stand_in.unwrap_or(Affine3A::IDENTITY))
+    fn armature_now(&self, pose: &Pose) -> Option<Affine3A> {
+        let global = pose.globals.get(self.rest.entity).ok()?.affine();
+        Some(pose.world_to_armature * global * self.stand_in.unwrap_or(Affine3A::IDENTITY))
     }
 
     // Against its rest. A stand-in never moves against its parent.
-    fn local_now(&self, pose: &Pose) -> Option<Affine3A> {
+    fn local_delta_now(&self, pose: &Pose) -> Option<Affine3A> {
         if self.stand_in.is_some() {
             return Some(Affine3A::IDENTITY);
         }
-        let local = pose.transforms.get(self.entity).ok()?.compute_affine();
+        let local = pose.transforms.get(self.rest.entity).ok()?.compute_affine();
         Some(self.rest.local.inverse() * local)
     }
 
@@ -126,15 +125,15 @@ impl Node {
 
     fn blender_now(&self, space: Space, pose: &Pose) -> Option<Affine3A> {
         let matrix = match space {
-            Space::World => self.now(pose)?,
-            Space::Local => self.local_now(pose)?,
+            Space::World => self.armature_now(pose)?,
+            Space::Local => self.local_delta_now(pose)?,
         };
         self.in_blender(space, matrix)
     }
 
     fn blender_at_rest(&self, space: Space) -> Option<Affine3A> {
         let matrix = match space {
-            Space::World => self.rest.root,
+            Space::World => self.rest.armature,
             Space::Local => Affine3A::IDENTITY,
         };
         self.in_blender(space, matrix)
@@ -148,9 +147,10 @@ fn rotation_of(matrix: Affine3A) -> Quat {
 impl BoundVariable {
     fn now(&self, pose: &Pose, weights: &Query<&mut MorphWeights>) -> Option<f32> {
         match self {
-            BoundVariable::RotationDifference([a, b]) => {
-                Some(rotation_difference(rotation_of(a.now(pose)?), rotation_of(b.now(pose)?)))
-            }
+            BoundVariable::RotationDifference([a, b]) => Some(rotation_difference(
+                rotation_of(a.armature_now(pose)?),
+                rotation_of(b.armature_now(pose)?),
+            )),
             BoundVariable::TransformChannel { node, channel: which, space, rotation } => {
                 Some(channel(node.blender_now(*space, pose)?, *which, *rotation))
             }
@@ -167,9 +167,10 @@ impl BoundVariable {
 
     fn at_rest(&self) -> Option<f32> {
         match self {
-            BoundVariable::RotationDifference([a, b]) => {
-                Some(rotation_difference(rotation_of(a.rest.root), rotation_of(b.rest.root)))
-            }
+            BoundVariable::RotationDifference([a, b]) => Some(rotation_difference(
+                rotation_of(a.rest.armature),
+                rotation_of(b.rest.armature),
+            )),
             BoundVariable::TransformChannel { node, channel: which, space, rotation } => {
                 Some(channel(node.blender_at_rest(*space)?, *which, *rotation))
             }
@@ -226,10 +227,11 @@ fn capture_rest_pose(
     for node in children.iter_descendants(armature) {
         let local = transforms.get(node).map_or(Affine3A::IDENTITY, |t| t.compute_affine());
         let parent = parents.get(node).ok().and_then(|p| poses.get(&p.parent()).copied());
-        let root = parent.unwrap_or(Affine3A::IDENTITY) * local;
-        poses.insert(node, root);
+        let in_armature = parent.unwrap_or(Affine3A::IDENTITY) * local;
+        poses.insert(node, in_armature);
         if let Ok(name) = names.get(node) {
-            rest.0.insert(name.to_string(), RestNode { entity: node, local, root });
+            rest.0
+                .insert(name.to_string(), RestNode { entity: node, local, armature: in_armature });
         }
     }
     rest
@@ -308,7 +310,10 @@ fn load(suite: &ActiveSuite, skin: &Skin, objects: &SkinObjects, rest: &BoneRest
             Err(err) => warn!("skin {:?}: the driver of {driven} is left out: {err}", skin.name),
         }
     }
-    let bound = in_running_order(bound);
+    let (bound, cyclic) = in_running_order(bound);
+    if cyclic {
+        warn!("skin {:?}: cyclic shape key dependencies use file order when blocked", skin.name);
+    }
     let objects: HashSet<Entity> = bound.iter().map(|b| b.target.0).collect();
     let verdict = match differ {
         0 => "all match Blender at rest".to_string(),
@@ -394,8 +399,8 @@ fn bind(
 }
 
 fn node(name: &str, file: &DriversFile, rest: &BoneRest) -> Result<Node, String> {
-    let (entity, stand_in, node_rest) = match rest.0.get(name) {
-        Some(found) => (found.entity, None, *found),
+    let (node_rest, stand_in) = match rest.0.get(name) {
+        Some(found) => (*found, None),
         None => {
             let stand_in = file
                 .stand_ins
@@ -404,22 +409,28 @@ fn node(name: &str, file: &DriversFile, rest: &BoneRest) -> Result<Node, String>
             let parent = rest.0.get(&stand_in.parent).ok_or_else(|| {
                 format!("{name:?} hangs from {:?}, which the armature lacks", stand_in.parent)
             })?;
-            let (_, parent_rotation, parent_head) = parent.root.to_scale_rotation_translation();
+            let (_, parent_rotation, parent_head) = parent.armature.to_scale_rotation_translation();
             let head = stand_in.head.map_or(parent_head, Vec3::from_array);
-            let root = Affine3A::from_rotation_translation(stand_in.rest(parent_rotation), head);
-            let on_parent = parent.root.inverse() * root;
-            (parent.entity, Some(on_parent), RestNode { entity: parent.entity, local: root, root })
+            let armature =
+                Affine3A::from_rotation_translation(stand_in.rest(parent_rotation), head);
+            let on_parent = parent.armature.inverse() * armature;
+            (
+                RestNode { entity: parent.entity, local: Affine3A::IDENTITY, armature },
+                Some(on_parent),
+            )
         }
     };
     let axes = file.bones.get(name).map(|bone| {
-        Axes::new(Quat::from_array(bone.rest).normalize(), rotation_of(node_rest.root))
+        Axes::new(Quat::from_array(bone.rest).normalize(), rotation_of(node_rest.armature))
     });
-    Ok(Node { entity, stand_in, rest: node_rest, axes })
+    Ok(Node { stand_in, rest: node_rest, axes })
 }
 
-// Drivers that set a shape key go before those that read it. A loop keeps the file's order.
-fn in_running_order(mut pending: Vec<Bound>) -> Vec<Bound> {
+// A driver follows every driver it reads. On a cycle, break the deadlock with the first
+// remaining file entry and resume dependency ordering.
+fn in_running_order(mut pending: Vec<Bound>) -> (Vec<Bound>, bool) {
     let mut ordered = Vec::with_capacity(pending.len());
+    let mut cyclic = false;
     while !pending.is_empty() {
         let unset: HashSet<(Entity, usize)> = pending.iter().map(|b| b.target).collect();
         let ready = pending
@@ -427,10 +438,13 @@ fn in_running_order(mut pending: Vec<Bound>) -> Vec<Bound> {
             .position(|b| {
                 b.variables.iter().filter_map(BoundVariable::reads_key).all(|k| !unset.contains(&k))
             })
-            .unwrap_or(0);
+            .unwrap_or_else(|| {
+                cyclic = true;
+                0
+            });
         ordered.push(pending.remove(ready));
     }
-    ordered
+    (ordered, cyclic)
 }
 
 // What differs from Blender in the rest pose, if anything.
@@ -468,8 +482,11 @@ pub(crate) fn drive_shape_keys(
         let Ok(armature) = globals.get(skin.armature) else {
             continue;
         };
-        let pose =
-            Pose { root: armature.affine().inverse(), globals: &globals, transforms: &transforms };
+        let pose = Pose {
+            world_to_armature: armature.affine().inverse(),
+            globals: &globals,
+            transforms: &transforms,
+        };
         'driver: for bound in &skin.drivers {
             values.clear();
             for variable in &bound.variables {

@@ -114,6 +114,30 @@ access. Camera following runs after transform propagation, and mirrors and shado
 the camera pose it writes. Look and fog updates follow the environment's scene-root setup. Work
 that needs the environment's spawned meshes still waits for `WorldInstanceReady`.
 
+#### Shape key drivers
+
+CharPaper reads the exporter's `<skin>.drivers.json`. Drivers can use simple Blender
+expressions or average, sum, min and max. Inputs can read rotation differences, bone
+distances, transform channels and shape keys on the same skin. The driver applies its
+curve, then clamps to the shape key's slider range.
+
+World channels use the rig as exported. Local channels compare a bone's current transform
+to its rest transform in the bone's axes. If the exporter leaves out a helper bone, the
+runtime keeps it at its rest offset from its nearest exported ancestor. That assumes
+the helper and any omitted ancestors stay fixed. Blender's raw channels before constraints
+can differ from the final pose that CharPaper sees.
+
+Drivers read the current frame's pose after transform propagation. A driver that reads a
+shape key follows the driver for that key. When a cycle blocks the remaining drivers,
+CharPaper logs it, runs the first remaining file entry and resumes dependency ordering.
+
+Regenerate the Blender reference poses from the repository root, then run the scene test.
+
+```
+blender -b --factory-startup --python-exit-code 1 --python tools/blender/compare/driver_poses.py
+cargo test --locked -p charpaper-scene character::drivers::tests
+```
+
 ### The add-on's Python module
 
 The add-on packs suites and bakes skies through `charpaper_pack`, a Python module written
