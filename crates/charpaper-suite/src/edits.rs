@@ -84,7 +84,7 @@ impl PostSetting {
 pub struct EnvironmentEdits {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sky_strength: Option<f32>,
-    // Older saves' sky brightness in cd/m². Read, never written.
+    // Older saves' sky brightness in cd/m². The settings loader converts it to sky strength.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub brightness: Option<f32>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -102,6 +102,15 @@ pub struct EnvironmentEdits {
 }
 
 impl LookEdits {
+    /// Moves legacy brightness values to the sky-strength field before saving settings.
+    pub fn migrate_legacy_brightness(&mut self) {
+        for edits in self.environments.values_mut() {
+            if let Some(brightness) = edits.brightness.take() {
+                edits.sky_strength.get_or_insert_with(|| legacy_strength(brightness));
+            }
+        }
+    }
+
     // What `look` changes from `author`. A setting the viewer took back to the author's value
     // is no edit.
     pub fn between(author: &Look, look: &Look) -> Self {

@@ -119,7 +119,7 @@ fn recover_stages(stages: toml::Table, problems: &mut Vec<String>) -> StageSeeds
         let Some(mut fields) = decode(value, &path, problems) else {
             continue;
         };
-        let seed = StageSeed {
+        let mut seed = StageSeed {
             suite: section(&mut fields, "suite", &path, problems),
             gaze: section(&mut fields, "gaze", &path, problems),
             view: section(&mut fields, "view", &path, problems),
@@ -129,6 +129,9 @@ fn recover_stages(stages: toml::Table, problems: &mut Vec<String>) -> StageSeeds
             looks: suite_entries(&mut fields, "looks", &path, problems),
             graphics: section(&mut fields, "graphics", &path, problems),
         };
+        for edits in seed.looks.values_mut() {
+            edits.migrate_legacy_brightness();
+        }
         seeds.insert(stage, seed);
     }
     StageSeeds(seeds)
@@ -441,5 +444,46 @@ suite = "Other"
         assert_eq!(load(&path).state, state);
         assert_eq!(fs::read(&earlier).unwrap(), b"an interrupted save");
         assert_eq!(fs::read_dir(&fixture.0).unwrap().count(), 2);
+    }
+
+    #[test]
+    fn a_saved_legacy_tab_and_look_are_written_in_the_current_format() {
+        for (old, tab, current) in [
+            ("scene", Tab::Character, "character"),
+            ("graphics", Tab::Look, "look"),
+            ("system", Tab::Settings, "settings"),
+        ] {
+            let source = format!(
+                r#"[ui]
+tab = "{old}"
+[stages.A.looks.Demo.environments.Room]
+brightness = 750.0
+background_blur = "medium"
+[stages.A.looks.Demo.environments.Outside]
+sky_strength = 0.5
+brightness = 1.0
+"#
+            );
+            let fixture = Fixture::new(old, &source);
+            let path = fixture.path();
+            let loaded = load(&path);
+            assert!(loaded.problems.is_empty(), "{:?}", loaded.problems);
+            assert_eq!(loaded.state.ui.tab, tab);
+            let environments = &loaded.state.stages.0[&StageId::FIRST].looks["Demo"].environments;
+            assert_eq!(environments["Room"].sky_strength, Some(0.75));
+            assert_eq!(environments["Room"].background_blur.unwrap().0, 0.87);
+            assert_eq!(environments["Outside"].sky_strength, Some(0.5));
+            assert!(environments.values().all(|edits| edits.brightness.is_none()));
+
+            assert!(write(&path, &loaded.state).unwrap().is_none());
+            let text = fs::read_to_string(&path).unwrap();
+            let document: toml::Table = toml::from_str(&text).unwrap();
+            assert_eq!(document["ui"]["tab"].as_str(), Some(current));
+            let room = &document["stages"]["A"]["looks"]["Demo"]["environments"]["Room"];
+            assert_eq!(room["sky_strength"].as_float(), Some(0.75));
+            assert!(room["background_blur"].as_float().is_some());
+            assert!(!text.contains("brightness"));
+            assert_eq!(load(&path).state, loaded.state);
+        }
     }
 }
