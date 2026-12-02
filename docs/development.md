@@ -63,7 +63,7 @@ added beside it:
 | Crate | What it does |
 |-------|--------------|
 | `charpaper` | The executable: start-up, command line, saving, frame pacing. |
-| `charpaper-scene` | Everything drawn: character, environment, cameras, effects. |
+| `charpaper-scene` | Stage lifecycle, actors, cameras and rendering. AO, strokes, TAA and depth of field live in its `post` module. |
 | `charpaper-ui` | The panel and the performance overlay. |
 | `charpaper-suite` | Reads a suite folder and suite.toml. No engine inside, so it's quick to test. |
 | `charpaper-pack` | Reads and writes the [suite pack](chr-format.md), `suite.chr`. |
@@ -74,7 +74,7 @@ added beside it:
 | `charpaper-drivers` | Runs Blender's shape key drivers. |
 | `charpaper-gaze` | Works out where the character looks, and how neck, head and eyes share the turn. |
 | `charpaper-audio` | Sound. |
-| `charpaper-settings` | What `state.toml` holds. |
+| `charpaper-settings` | Saved viewer choices and live resources shared by the app, scene and panel. |
 | `charpaper-monitor` | Measurements for the performance overlay. |
 | `charpaper-wallpaper` | What any system must provide to be a wallpaper. |
 | `charpaper-windows` | How Windows provides it. |
@@ -85,8 +85,16 @@ The Blender add-on is in [`tools/blender/charpaper_exporter`](https://github.com
 
 ### Scene and pose scheduling
 
-A stage has its own suite, character, environment and camera. In Bevy's `Update` schedule,
-`SceneSet::Switch` swaps the active suite, `Fill` applies the initial picks and resets the
+A `Screen` represents an app window. Its `ShowsStage` points to a stage ID, so several
+windows can show one running scene. The stage entity owns the suite, character, environment and
+view. Each window gets a camera under that view. In `PreUpdate`, `ScreenSync` reconciles those
+entities before the panel follows them.
+
+`FocusedStage` follows the cursor over these screens and keeps the last valid stage when the
+cursor leaves. Use `Focused<T>` and `FocusedMut<T>` in systems that read or change a component
+on that stage. Use `focused_changed<T>` when a change in focus should refresh the result.
+
+In Bevy's `Update` schedule, `SceneSet::Switch` swaps the active suite, `Fill` applies the initial picks and resets the
 stage timeline, and `Run` applies current picks and binds loaded assets. Bevy applies queued
 `Commands` at the ordering boundaries so downstream systems can see new entities and components.
 
@@ -137,6 +145,52 @@ Regenerate the Blender reference poses from the repository root, then run the sc
 blender -b --factory-startup --python-exit-code 1 --python tools/blender/compare/driver_poses.py
 cargo test --locked -p charpaper-scene character::drivers::tests
 ```
+
+### Saved settings and panel rows
+
+The binary reads `SavedState` from `state.toml` and installs its resources before adding the
+runtime plugins. `SavedResources` reads the global choices. The scene's `StageMemories` supplies
+stage choices, including stages whose monitors are disconnected. The binary's `StatePlugin`
+writes a settled snapshot or saves immediately on normal exit. Live resources such as
+`Monitors` and `UpdateStatus` are rebuilt on each run.
+
+To add a setting row:
+
+1. Find the section in `crates/charpaper-ui/src/tabs/`. Use the existing `row` builders.
+2. Set the row's label and help using Fluent keys. The `show` function reads the value and
+   returns the displayed state. The `change` function translates the user's click, drag or
+   wheel step into an edit. Use `FocusedWorld` for a stage component and a resource for a
+   global setting.
+3. When the row reads a new resource or stage component, add the dependency to
+   `row/refresh.rs` so external changes refresh both its display and section summary.
+   Check focus changes and the relevant mouse controls on a running panel.
+
+### Extending a backend or render pass
+
+The binary turns diagnostic flags into native options. Its `wallpaper/platform.rs` chooses
+a backend. Implement `WallpaperBackend` in a platform crate. Keep platform handles, FFI
+and callbacks there. Document who owns each handle or pointer and which thread can use it.
+Try attach, move, detach, recovery and monitor changes on the target OS.
+
+For an effect, keep GPU commands and shaders together under `charpaper-scene/src/post/`
+and apply viewer settings from the scene. Bevy extracts components for the render world.
+The `Core3d` schedule runs the GPU passes. Keep the ordering in `PostPass` explicit when
+two passes both read and replace the view image. Ambient occlusion and strokes run before
+fog. TAA runs after fog. Depth of field follows early post-processing and precedes final
+post-processing. Compare the effect with TAA, MSAA and adjacent passes enabled.
+
+#### Bevy upgrades
+
+Search the Rust source for `BEVY 0.19:` when upgrading. Review these areas against the
+target Bevy revision and exercise each affected render path.
+
+| Code | What to check |
+|------|---------------|
+| `bevy_fixes.rs` | Switch TAA off and check that the prepass drops the old background motion-vector pipeline. |
+| `shape_keys.rs` | Show a morphed mesh for the first time, then keep it still under TAA. Check that its weights and their motion vectors are correct. |
+| `stage.rs` | Check lights and shadows on separate stages. Cluster assignment needs to respect render layers. |
+| `charpaper-ui/src/fonts.rs` | Reopen the panel and tune a setting. Check that repeated layout of system text does not grow the font atlases. |
+| `fog/pass.rs` and `shadows/cache.rs` | Review the copied fog pass and the shadow-view cache against Bevy's shader bindings, texture allocation and light preparation. |
 
 ### The add-on's Python module
 
@@ -238,6 +292,18 @@ schema when an older export without it still behaves the same. Update the export
 schema and validation tests together. An incompatible format change needs a version
 decision and a documented conversion that works from an existing export, including
 when its original Blender project is unavailable.
+
+Manifest types live under `charpaper-suite/src/manifest/`. Keep validation and asset
+resolution under `charpaper-suite/src/layout/`. When adding a field, update
+`schemas/suite.example.toml`, the matching Blender export code and the relevant guide.
+Use this command in PowerShell to regenerate `schemas/suite.schema.json` and then verify it.
+
+```powershell
+$env:CHARPAPER_UPDATE_SCHEMA = '1'
+cargo test --locked -p charpaper-suite --test schema committed_schema_matches_the_manifest_types
+Remove-Item Env:CHARPAPER_UPDATE_SCHEMA
+cargo test --locked -p charpaper-suite
+```
 
 ## The panel's icons
 
