@@ -42,6 +42,7 @@ const ORBIT_PITCH_DEG: f32 = 0.0;
 // It renders nothing itself. The cameras that do are its children, so they all look from
 // wherever it is. A child of its stage.
 #[derive(Component)]
+#[require(Visibility)]
 pub(crate) struct SceneView;
 
 // A camera rendering the scene, always a child of the SceneView.
