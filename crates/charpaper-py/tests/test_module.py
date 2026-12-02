@@ -224,6 +224,51 @@ class SceneTest(unittest.TestCase):
             cp.write_scene(self.path, triangle(normals=floats([0, 0, 1])))
         self.assertFalse(os.path.exists(self.path))
 
+    def test_write_scene_rejects_partial_buffer_elements(self):
+        mesh = triangle()["meshes"][0]
+        cases = [
+            ("positions", mesh["positions"] + b"\x00", "positions"),
+            ("normals", mesh["normals"] + floats([0]), "normals"),
+            ("corner_verts", mesh["corner_verts"] + b"\x00", "corner_verts"),
+            ("uvs", [mesh["uvs"][0] + floats([0])], "UVs"),
+            ("triangles", mesh["triangles"] + ints([0]), "triangles"),
+            ("triangle_slots", mesh["triangle_slots"] + b"\x00", "triangle_slots"),
+            ("shape_keys", [dict(mesh["shape_keys"][0], normals=b"\x00")], "shape key normals"),
+            ("tangents", mesh["normals"], "tangents and signs"),
+        ]
+        for field, value, message in cases:
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, message):
+                cp.write_scene(self.path, triangle(**{field: value}))
+        self.assertFalse(os.path.exists(self.path))
+
+    def test_write_scene_checks_skin_matrices_and_influence_counts(self):
+        matrix = floats([1, 0, 0, 0, 1, 0, 0, 0, 1])
+        skin = {
+            "counts": ints([1, 1, 1]), "joints": ints([0, 0, 0]), "weights": floats([1, 1, 1]),
+            "object_world": IDENTITY, "normal_matrix": matrix, "tangent_matrix": matrix,
+            "float32": False,
+        }
+        with self.assertRaisesRegex(ValueError, "3x3 matrix"):
+            cp.write_scene(self.path, triangle(skin=dict(skin, normal_matrix=matrix + b"\x00")))
+        with self.assertRaisesRegex(ValueError, "vertex groups"):
+            cp.write_scene(self.path, triangle(skin=dict(skin, counts=ints([1, 1, 0]))))
+        with self.assertRaisesRegex(ValueError, "vertex groups"):
+            cp.write_scene(self.path, triangle(skin=dict(skin, joints=ints([0, 65536, 0]))))
+        self.assertFalse(os.path.exists(self.path))
+
+    def test_write_clip_checks_bone_metadata_and_matrix_sizes(self):
+        bones = {"parents": [-1], "has_parent": [False], "rest": IDENTITY,
+                 "poses": IDENTITY, "written": [(0, "Root")]}
+        with self.assertRaisesRegex(ValueError, "has_parent"):
+            cp.write_clip(self.path, "Clip", 1, 0.5, False, bones=dict(bones, has_parent=[]))
+        with self.assertRaisesRegex(ValueError, "parent index"):
+            cp.write_clip(self.path, "Clip", 1, 0.5, False, bones=dict(bones, parents=[1]))
+        with self.assertRaisesRegex(ValueError, "poses"):
+            cp.write_clip(self.path, "Clip", 1 << (struct.calcsize("P") * 8 - 6), 0.5, False, bones=bones)
+        self.assertFalse(os.path.exists(self.path))
+        cp.write_clip(self.path, "Clip", 1, 0.5, False, bones=bones)
+        self.assertTrue(os.path.exists(self.path))
+
 
 if __name__ == "__main__":
     unittest.main()

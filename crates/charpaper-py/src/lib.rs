@@ -288,15 +288,27 @@ fn write_clip(
         let mut nodes = Vec::new();
         if let Some(bones) = bones {
             let count = bones.parents.len();
+            if bones.has_parent.len() != count {
+                return Err(PyValueError::new_err("has_parent must have one entry per bone"));
+            }
+            if bones.parents.iter().any(|&parent| {
+                parent >= 0 && usize::try_from(parent).map_or(true, |parent| parent >= count)
+            }) {
+                return Err(PyValueError::new_err("bone parent index is out of range"));
+            }
+            let pose_count = count
+                .checked_mul(samples)
+                .ok_or_else(|| PyValueError::new_err("too many bone pose matrices"))?;
             let rest = matrices(&bones.rest, count, "rest")?;
-            let poses = matrices(&bones.poses, count * samples, "poses")?;
+            let poses = matrices(&bones.poses, pose_count, "poses")?;
             let armature = gltf::blender::Bones {
                 rest,
                 parents: bones.parents.iter().map(|&p| usize::try_from(p).ok()).collect(),
                 has_parent: bones.has_parent,
             };
-            let mut tracks: Vec<Vec<gltf::Trs>> = vec![Vec::with_capacity(samples); count];
-            for frame in poses.chunks_exact(count) {
+            let mut tracks: Vec<Vec<gltf::Trs>> =
+                (0..count).map(|_| Vec::with_capacity(samples)).collect();
+            for frame in poses.chunks_exact(count.max(1)) {
                 for (track, local) in tracks.iter_mut().zip(armature.locals(frame)) {
                     track.push(local);
                 }
@@ -587,34 +599,44 @@ fn camera(camera: CameraArg) -> PyResult<gltf::scene::Camera> {
 fn mesh_data(mesh: MeshArg) -> PyResult<gltf::mesh::MeshData> {
     let name = mesh.name;
     let wrong = |what: &str| PyValueError::new_err(format!("{name}: {what} don't fit the mesh"));
-    let positions = vec3s(&mesh.positions);
-    let corner_verts = ints(&mesh.corner_verts);
+    let positions = vec3s(&mesh.positions, "positions")?;
+    let corner_verts = ints(&mesh.corner_verts, "corner_verts")?;
     let corners = corner_verts.len();
-    let normals = vec3s(&mesh.normals);
+    let normals = vec3s(&mesh.normals, "normals")?;
     if normals.len() != corners || corner_verts.iter().any(|&v| v as usize >= positions.len()) {
         return Err(wrong("normals or corners"));
     }
     let uvs: Vec<Vec<Vec2>> = mesh
         .uvs
         .iter()
-        .map(|layer| floats(layer).as_chunks().0.iter().map(|&uv| Vec2::from_array(uv)).collect())
-        .collect();
+        .map(|layer| {
+            let values = floats(layer, "UVs")?;
+            Ok(groups::<_, 2>(&values, "UVs")?.iter().copied().map(Vec2::from_array).collect())
+        })
+        .collect::<PyResult<_>>()?;
     if uvs.iter().any(|layer: &Vec<Vec2>| layer.len() != corners) {
         return Err(wrong("UVs"));
     }
     let tangents = match (mesh.tangents, mesh.signs) {
-        (Some(tangents), Some(signs)) => Some((vec3s(&tangents), floats(&signs))),
-        _ => None,
+        (Some(tangents), Some(signs)) => {
+            Some((vec3s(&tangents, "tangents")?, floats(&signs, "tangent signs")?))
+        }
+        (None, None) => None,
+        _ => {
+            return Err(PyValueError::new_err(format!(
+                "{name}: tangents and signs must be supplied together"
+            )));
+        }
     };
     if tangents.as_ref().is_some_and(|(t, s)| t.len() != corners || s.len() != corners) {
         return Err(wrong("tangents"));
     }
-    let triangle_corners = ints(&mesh.triangles);
+    let triangle_corners = ints(&mesh.triangles, "triangles")?;
     if triangle_corners.iter().any(|&c| c as usize >= corners) {
         return Err(wrong("triangles"));
     }
-    let triangles: Vec<[u32; 3]> = triangle_corners.as_chunks().0.to_vec();
-    let triangle_slots = ints(&mesh.triangle_slots);
+    let triangles = groups::<_, 3>(&triangle_corners, "triangles")?.to_vec();
+    let triangle_slots = ints(&mesh.triangle_slots, "triangle_slots")?;
     if triangle_slots.len() != triangles.len() {
         return Err(wrong("material slots"));
     }
@@ -622,8 +644,12 @@ fn mesh_data(mesh: MeshArg) -> PyResult<gltf::mesh::MeshData> {
         .shape_keys
         .into_iter()
         .map(|key| {
-            let positions = vec3s(&key.positions);
-            let normals = key.normals.as_deref().map(vec3s);
+            let positions = vec3s(&key.positions, "shape key positions")?;
+            let normals = key
+                .normals
+                .as_deref()
+                .map(|bytes| vec3s(bytes, "shape key normals"))
+                .transpose()?;
             if normals.as_ref().is_some_and(|n| n.len() != corners) {
                 return Err(wrong("shape keys"));
             }
@@ -636,23 +662,30 @@ fn mesh_data(mesh: MeshArg) -> PyResult<gltf::mesh::MeshData> {
     let skin = match mesh.skin {
         None => None,
         Some(skin) => {
-            let counts = ints(&skin.counts);
-            let joints = ints(&skin.joints);
-            let weights = floats(&skin.weights);
+            let counts = ints(&skin.counts, "influence counts")?;
+            let joints = ints(&skin.joints, "influence joints")?;
+            let weights = floats(&skin.weights, "influence weights")?;
             if counts.len() != positions.len() || joints.len() != weights.len() {
                 return Err(wrong("vertex groups"));
             }
             let mut influences = Vec::with_capacity(counts.len());
-            let mut at = 0;
+            let mut at = 0usize;
             for count in counts {
-                let end = at + count as usize;
+                let end = at.checked_add(count as usize).ok_or_else(|| wrong("vertex groups"))?;
                 let pairs = joints
                     .get(at..end)
                     .zip(weights.get(at..end))
                     .ok_or_else(|| wrong("vertex groups"))?;
-                influences
-                    .push(pairs.0.iter().zip(pairs.1).map(|(&j, &w)| (j as u16, w)).collect());
+                let vertex = pairs.0.iter().zip(pairs.1).map(|(&joint, &weight)| {
+                    u16::try_from(joint)
+                        .map(|joint| (joint, weight))
+                        .map_err(|_| wrong("vertex groups"))
+                });
+                influences.push(vertex.collect::<PyResult<_>>()?);
                 at = end;
+            }
+            if at != joints.len() {
+                return Err(wrong("vertex groups"));
             }
             Some(gltf::mesh::SkinData {
                 influences,
@@ -677,31 +710,47 @@ fn mesh_data(mesh: MeshArg) -> PyResult<gltf::mesh::MeshData> {
     })
 }
 
-fn floats(bytes: &[u8]) -> Vec<f32> {
-    bytes.as_chunks().0.iter().map(|&b| f32::from_le_bytes(b)).collect()
+fn groups<'a, T, const N: usize>(values: &'a [T], what: &str) -> PyResult<&'a [[T; N]]> {
+    let (complete, tail) = values.as_chunks();
+    if !tail.is_empty() {
+        return Err(PyValueError::new_err(format!(
+            "{what}: {} entries, expected a multiple of {N}",
+            values.len()
+        )));
+    }
+    Ok(complete)
 }
 
-fn ints(bytes: &[u8]) -> Vec<u32> {
-    bytes.as_chunks().0.iter().map(|&b| u32::from_le_bytes(b)).collect()
+fn floats(bytes: &[u8], what: &str) -> PyResult<Vec<f32>> {
+    Ok(groups::<_, 4>(bytes, what)?.iter().map(|&b| f32::from_le_bytes(b)).collect())
 }
 
-fn vec3s(bytes: &[u8]) -> Vec<Vec3> {
-    floats(bytes).as_chunks().0.iter().map(|&v| Vec3::from_array(v)).collect()
+fn ints(bytes: &[u8], what: &str) -> PyResult<Vec<u32>> {
+    Ok(groups::<_, 4>(bytes, what)?.iter().map(|&b| u32::from_le_bytes(b)).collect())
+}
+
+fn vec3s(bytes: &[u8], what: &str) -> PyResult<Vec<Vec3>> {
+    let values = floats(bytes, what)?;
+    Ok(groups::<_, 3>(&values, what)?.iter().copied().map(Vec3::from_array).collect())
 }
 
 fn matrix3(bytes: &[u8], what: &str) -> PyResult<Mat3> {
-    match floats(bytes).as_slice() {
-        found @ [_, _, _, _, _, _, _, _, _] => Ok(Mat3::from_cols_slice(found)),
-        _ => Err(PyValueError::new_err(format!("{what}: {} bytes for a 3x3 matrix", bytes.len()))),
+    if bytes.len() != 36 {
+        return Err(PyValueError::new_err(format!(
+            "{what}: {} bytes for a 3x3 matrix",
+            bytes.len()
+        )));
     }
+    Ok(Mat3::from_cols_slice(&floats(bytes, what)?))
 }
 
 fn matrices(bytes: &[u8], count: usize, what: &str) -> PyResult<Vec<Mat4>> {
-    if bytes.len() != count * 64 {
+    if count.checked_mul(64) != Some(bytes.len()) {
         let message = format!("{what}: {} bytes for {count} matrices", bytes.len());
         return Err(PyValueError::new_err(message));
     }
-    Ok(floats(bytes).as_chunks().0.iter().map(Mat4::from_cols_array).collect())
+    let values = floats(bytes, what)?;
+    Ok(groups::<_, 16>(&values, what)?.iter().map(Mat4::from_cols_array).collect())
 }
 
 /// The names of the sky maps `folder` doesn't have yet.
