@@ -24,8 +24,7 @@ use crate::props::PropActor;
 use crate::props::bind_prop;
 use crate::stage::Stage;
 use crate::stage::StageOf;
-use crate::state::prefer;
-use crate::state::{CameraChoice, CharacterState};
+use crate::state::CharacterState;
 use crate::suite::ActiveSuite;
 use crate::suite::Remembered;
 
@@ -61,21 +60,7 @@ pub(crate) fn choose_camera(
     mut stages: Query<(&ActiveSuite, &Remembered, &mut CharacterState), Added<ActiveSuite>>,
 ) {
     for (suite, remembered, mut state) in &mut stages {
-        let remembered = CameraChoice::from_remembered(suite.remembered(remembered).camera);
-        let selected = match remembered {
-            CameraChoice::Orbit if suite.orbit() => {
-                state.camera = CameraChoice::Orbit;
-                continue;
-            }
-            CameraChoice::Exported(name) => Some(name),
-            CameraChoice::Unset | CameraChoice::Orbit => None,
-        };
-        state.camera = prefer(
-            selected,
-            |name| suite.cameras.iter().any(|c| c.name == name),
-            suite.default_camera.clone(),
-        )
-        .map_or(CameraChoice::Orbit, CameraChoice::Exported);
+        state.restore_camera(suite, suite.remembered(remembered).camera);
     }
 }
 

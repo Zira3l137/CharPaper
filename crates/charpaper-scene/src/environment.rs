@@ -29,7 +29,6 @@ use crate::props::light_of;
 use crate::sky::SceneSky;
 use crate::stage::StageOf;
 use crate::state::CharacterState;
-use crate::state::prefer;
 use crate::suite::ActiveSuite;
 use crate::suite::Remembered;
 
@@ -105,11 +104,7 @@ pub(crate) fn choose_environment(
     mut stages: Query<(&ActiveSuite, &Remembered, &mut CharacterState), Added<ActiveSuite>>,
 ) {
     for (suite, remembered, mut state) in &mut stages {
-        state.environment = prefer(
-            suite.remembered(remembered).environment,
-            |name| suite.environments.iter().any(|e| e.name == name),
-            suite.default_environment.clone(),
-        );
+        state.restore_environment(suite, suite.remembered(remembered).environment);
     }
 }
 

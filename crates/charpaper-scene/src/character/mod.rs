@@ -19,8 +19,7 @@ pub use skin::SkinObjects;
 use crate::SceneSet;
 use crate::assets::load_armature;
 use crate::schedule::PoseSet;
-use crate::state::prefer;
-use crate::state::{CharacterState, ExpressionChoice};
+use crate::state::CharacterState;
 use crate::suite::ActiveSuite;
 use crate::suite::Remembered;
 
@@ -102,17 +101,6 @@ pub(crate) fn spawn_character(
             WorldAssetRoot(load_armature(&assets, suite)),
         ));
 
-        let picks = suite.remembered(remembered);
-        state.hidden = picks.hidden;
-        state.expressions = picks
-            .expressions
-            .into_iter()
-            .map(|(skin, name)| (skin, ExpressionChoice::from_remembered(name)))
-            .collect();
-        state.skin = prefer(
-            picks.skin,
-            |skin| suite.skins.iter().any(|s| s.name == skin),
-            suite.default_skin.clone(),
-        );
+        state.restore_character(suite, suite.remembered(remembered));
     }
 }

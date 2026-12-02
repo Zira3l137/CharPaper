@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 use bevy::prelude::*;
 use charpaper_settings::Picks;
 use charpaper_suite::ORBIT_CAMERA;
+use charpaper_suite::Suite;
 
 use crate::camera::ShownOrbit;
 
@@ -21,6 +22,46 @@ pub struct CharacterState {
 }
 
 impl CharacterState {
+    pub(crate) fn restore_character(&mut self, suite: &Suite, picks: Picks) {
+        self.hidden = picks.hidden;
+        self.expressions = picks
+            .expressions
+            .into_iter()
+            .map(|(skin, name)| (skin, ExpressionChoice::from_remembered(name)))
+            .collect();
+        self.skin = prefer(
+            picks.skin,
+            |name| suite.skins.iter().any(|skin| skin.name == name),
+            suite.default_skin.clone(),
+        );
+    }
+
+    pub(crate) fn restore_environment(&mut self, suite: &Suite, remembered: Option<String>) {
+        self.environment = prefer(
+            remembered,
+            |name| suite.environments.iter().any(|environment| environment.name == name),
+            suite.default_environment.clone(),
+        );
+    }
+
+    pub(crate) fn restore_animation(
+        &mut self,
+        suite: &Suite,
+        remembered: Option<String>,
+        offered: impl Fn(&str) -> bool,
+    ) {
+        self.animation = prefer(remembered, offered, suite.default_clip.clone());
+    }
+
+    pub(crate) fn restore_camera(&mut self, suite: &Suite, remembered: Option<String>) {
+        self.camera = CameraChoice::restored(
+            remembered,
+            suite.orbit(),
+            suite.default_camera.clone(),
+            |name| suite.cameras.iter().any(|camera| camera.name == name),
+        );
+    }
+
     pub fn expression(&self) -> Option<&str> {
         match self.expression_choice() {
             ExpressionChoice::Neutral => None,
@@ -67,12 +108,26 @@ impl CameraChoice {
         }
     }
 
-    pub(crate) fn from_remembered(value: Option<String>) -> Self {
+    fn from_remembered(value: Option<String>) -> Self {
         match value {
             None => Self::Unset,
             Some(name) if name == ORBIT_CAMERA => Self::Orbit,
             Some(name) => Self::Exported(name),
         }
+    }
+
+    fn restored(
+        remembered: Option<String>,
+        orbit_allowed: bool,
+        default: Option<String>,
+        offered: impl Fn(&str) -> bool,
+    ) -> Self {
+        let exported = match Self::from_remembered(remembered) {
+            Self::Orbit if orbit_allowed => return Self::Orbit,
+            Self::Exported(name) => Some(name),
+            Self::Unset | Self::Orbit => None,
+        };
+        prefer(exported, offered, default).map_or(Self::Orbit, Self::Exported)
     }
 }
 
@@ -83,7 +138,7 @@ pub enum ExpressionChoice {
 }
 
 impl ExpressionChoice {
-    pub(crate) fn from_remembered(name: String) -> Self {
+    fn from_remembered(name: String) -> Self {
         if name.is_empty() { Self::Neutral } else { Self::Named(name) }
     }
 
@@ -112,7 +167,7 @@ pub(crate) fn picks_of(state: &CharacterState, orbit: &ShownOrbit) -> Picks {
     }
 }
 
-pub(crate) fn prefer(
+fn prefer(
     remembered: Option<String>,
     offered: impl Fn(&str) -> bool,
     default: Option<String>,
@@ -130,6 +185,35 @@ pub(crate) fn prefer(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn snapshot_distinguishes_unset_from_orbit_and_keeps_neutral() {
+        let mut state = CharacterState { skin: Some("formal".into()), ..default() };
+        assert_eq!(picks_of(&state, &ShownOrbit(None)).camera, None);
+        assert!(picks_of(&state, &ShownOrbit(None)).expressions.is_empty());
+        state.camera = CameraChoice::Orbit;
+        state.set_expression(ExpressionChoice::Neutral);
+        let saved = picks_of(&state, &ShownOrbit(None));
+        assert_eq!(saved.camera.as_deref(), Some(ORBIT_CAMERA));
+        assert_eq!(saved.expressions.get("formal").map(String::as_str), Some(""));
+    }
+
+    #[test]
+    fn restored_camera_respects_the_suite_default_and_orbit_permission() {
+        let restore = |saved: Option<&str>, orbit_allowed| {
+            CameraChoice::restored(
+                saved.map(str::to_string),
+                orbit_allowed,
+                Some("wide".into()),
+                |name| name == "closeup" || name == "wide",
+            )
+        };
+        assert_eq!(restore(None, true), CameraChoice::Exported("wide".into()));
+        assert_eq!(restore(Some("closeup"), true), CameraChoice::Exported("closeup".into()));
+        assert_eq!(restore(Some("missing"), true), CameraChoice::Exported("wide".into()));
+        assert_eq!(restore(Some(ORBIT_CAMERA), true), CameraChoice::Orbit);
+        assert_eq!(restore(Some(ORBIT_CAMERA), false), CameraChoice::Exported("wide".into()));
+    }
 
     #[test]
     fn an_unavailable_choice_returns_to_the_suite_default() {

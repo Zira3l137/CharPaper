@@ -28,7 +28,6 @@ use crate::clips::due;
 use crate::hotspots::Reactions;
 use crate::stage::StageOf;
 use crate::state::CharacterState;
-use crate::state::prefer;
 use crate::suite::ActiveSuite;
 use crate::suite::Remembered;
 
@@ -177,8 +176,7 @@ pub(crate) fn list_clips(
         let offered = |name: &str| {
             clips.get(name).is_some_and(|c| c.mode != ClipMode::Once && !c.reaction_only)
         };
-        state.animation =
-            prefer(suite.remembered(remembered).animation, offered, suite.default_clip.clone());
+        state.restore_animation(suite, suite.remembered(remembered).animation, offered);
         commands.entity(stage).insert(CharacterClips { clips, expressions, sounds });
     }
 }
