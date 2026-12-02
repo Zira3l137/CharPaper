@@ -10,10 +10,10 @@ use charpaper_settings::StageId;
 
 use crate::SceneSet;
 use crate::camera::SceneCamera;
+use crate::post::SceneTaa;
 use crate::render::ScreenParts;
 use crate::screens::ScreenPlace;
 use crate::screens::ShowsStage;
-use crate::taa::SceneTaa;
 
 // Span mode: the screens show one wide view between them, as if their monitors were a single
 // screen. Every camera keeps the shared pose and lens, and renders only its own monitor's part

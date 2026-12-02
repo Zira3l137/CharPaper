@@ -11,8 +11,6 @@ use bevy::core_pipeline::prepass::NormalPrepass;
 use bevy::prelude::*;
 use bevy::render::extract_component::ExtractComponent;
 use bevy::render::extract_component::ExtractComponentPlugin;
-use charpaper_settings::AmbientOcclusionQuality;
-use charpaper_settings::Graphics;
 
 pub(crate) struct AmbientOcclusionPlugin;
 
@@ -34,19 +32,4 @@ pub(crate) struct SceneAmbientOcclusion {
     pub samples_per_slice_side: u32,
     // How far around each pixel it darkens, in meters.
     pub radius: f32,
-}
-
-pub(crate) fn ambient_occlusion(graphics: &Graphics) -> SceneAmbientOcclusion {
-    // Bevy's Low, Medium, High and Ultra.
-    let (slices, samples_per_slice_side) = match graphics.ambient_occlusion_quality {
-        AmbientOcclusionQuality::Low => (1, 2),
-        AmbientOcclusionQuality::Medium => (2, 2),
-        AmbientOcclusionQuality::High => (3, 3),
-        AmbientOcclusionQuality::Ultra => (9, 3),
-    };
-    SceneAmbientOcclusion {
-        slices,
-        samples_per_slice_side,
-        radius: graphics.ambient_occlusion_softness.radius(),
-    }
 }

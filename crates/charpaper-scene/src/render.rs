@@ -22,21 +22,21 @@ use bevy::render::renderer::RenderDevice;
 use bevy::render::settings::WgpuFeatures;
 use bevy::shader::ShaderRef;
 use bevy::window::WindowRef;
+use charpaper_settings::AmbientOcclusionQuality;
 use charpaper_settings::AntiAliasing;
 use charpaper_settings::Graphics;
 use charpaper_settings::RenderSettings;
 use charpaper_settings::ShadowQuality;
 
 use crate::SceneSet;
-use crate::ambient_occlusion::SceneAmbientOcclusion;
-use crate::ambient_occlusion::ambient_occlusion;
 use crate::camera::SceneCamera;
+use crate::post::SceneAmbientOcclusion;
+use crate::post::SceneStrokes;
+use crate::post::SceneTaa;
+use crate::post::follow_strokes;
 use crate::screens::Screen;
 use crate::screens::Unseen;
 use crate::stage::StageOf;
-use crate::strokes::SceneStrokes;
-use crate::strokes::scene_strokes;
-use crate::taa::SceneTaa;
 
 pub(crate) struct RenderPlugin;
 
@@ -53,6 +53,7 @@ impl Plugin for RenderPlugin {
                 (
                     rest_unseen,
                     fit_scene_targets,
+                    follow_strokes,
                     apply_anti_aliasing
                         .run_if(any_match_filter::<Changed<Graphics>>.or_eager(new_camera)),
                     apply_shadow_quality
@@ -265,6 +266,21 @@ fn rest_unseen(
     }
 }
 
+fn ambient_occlusion(graphics: &Graphics) -> SceneAmbientOcclusion {
+    // Bevy's Low, Medium, High and Ultra.
+    let (slices, samples_per_slice_side) = match graphics.ambient_occlusion_quality {
+        AmbientOcclusionQuality::Low => (1, 2),
+        AmbientOcclusionQuality::Medium => (2, 2),
+        AmbientOcclusionQuality::High => (3, 3),
+        AmbientOcclusionQuality::Ultra => (9, 3),
+    };
+    SceneAmbientOcclusion {
+        slices,
+        samples_per_slice_side,
+        radius: graphics.ambient_occlusion_softness.radius(),
+    }
+}
+
 // TAA can't run with MSAA. Inserting TAA, ambient occlusion or strokes brings the prepasses and
 // camera jitter they need, but removing them leaves those behind, so they go explicitly, once
 // nothing needs them. Ambient occlusion is smoothest with TAA, which blends away its noise.
@@ -306,7 +322,13 @@ pub(crate) fn apply_anti_aliasing(
         }
         let strokes = graphics.draws_strokes();
         if strokes {
-            camera.insert((scene_strokes(&graphics), DepthPrepass, NormalPrepass));
+            let settings = SceneStrokes::new(
+                graphics.stroke_strength.darkening(),
+                graphics.stroke_width.pixels(),
+                graphics.stroke_creases,
+                graphics.stroke_hand_drawn,
+            );
+            camera.insert((settings, DepthPrepass, NormalPrepass));
         } else {
             camera.remove::<SceneStrokes>();
         }

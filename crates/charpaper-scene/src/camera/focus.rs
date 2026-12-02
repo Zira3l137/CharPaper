@@ -11,7 +11,7 @@ use crate::camera::orbit::OrbitCamera;
 use crate::camera::rig::CameraRig;
 use crate::camera::rig::Following;
 use crate::character::Armature;
-use crate::depth_of_field::SceneDepthOfField;
+use crate::post::SceneDepthOfField;
 use crate::stage::StageOf;
 use crate::suite::ActiveSuite;
 

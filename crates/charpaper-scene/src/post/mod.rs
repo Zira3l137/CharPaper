@@ -1,6 +1,16 @@
+mod ambient_occlusion;
+mod depth_of_field;
+mod strokes;
+mod taa;
+
 use bevy::core_pipeline::schedule::{Core3d, Core3dSystems};
 use bevy::prelude::*;
 use bevy::render::RenderApp;
+
+pub(crate) use ambient_occlusion::{AmbientOcclusionPlugin, SceneAmbientOcclusion};
+pub(crate) use depth_of_field::{DepthOfFieldPlugin, SceneDepthOfField};
+pub(crate) use strokes::{SceneStrokes, StrokesPlugin, follow_strokes};
+pub(crate) use taa::{SceneTaa, TaaPlugin};
 
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum PostPass {

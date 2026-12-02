@@ -17,6 +17,7 @@ use crate::camera::orbit::PITCH_LIMIT;
 use crate::camera::orbit::update_camera_transform;
 use crate::camera::rig::Following;
 use crate::environment::ShownEnvironment;
+use crate::post::SceneTaa;
 use crate::render::MsaaSupport;
 use crate::render::SceneImage;
 use crate::render::ScreenParts;
@@ -31,7 +32,6 @@ use crate::stage::StageOf;
 use crate::stage::sync_stages;
 use crate::suite::ActiveSuite;
 use crate::suite::Remembered;
-use crate::taa::SceneTaa;
 
 const ORBIT_FOCUS: [f32; 3] = [0.0, 1.0, 0.0];
 const ORBIT_RADIUS: f32 = 2.0;

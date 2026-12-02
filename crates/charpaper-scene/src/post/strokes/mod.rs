@@ -10,9 +10,6 @@ mod pass;
 use bevy::prelude::*;
 use bevy::render::extract_component::ExtractComponent;
 use bevy::render::render_resource::ShaderType;
-use charpaper_settings::Graphics;
-
-use crate::SceneSet;
 
 // Hand-drawn lines change their wobble this many times a second.
 const BOIL_RATE: f32 = 8.0;
@@ -23,8 +20,7 @@ pub(crate) struct StrokesPlugin;
 
 impl Plugin for StrokesPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins(pass::StrokesPassPlugin)
-            .add_systems(Update, follow_time_and_lens.in_set(SceneSet::Run));
+        app.add_plugins(pass::StrokesPassPlugin);
     }
 }
 
@@ -44,18 +40,22 @@ pub(crate) struct SceneStrokes {
     fade_depth: f32,
 }
 
-pub(crate) fn scene_strokes(graphics: &Graphics) -> SceneStrokes {
-    let width = graphics.stroke_width.pixels();
-    SceneStrokes {
-        darkening: graphics.stroke_strength.darkening(),
-        width,
-        crease: if graphics.stroke_creases { 0.25 } else { 2.0 },
-        wobble: if graphics.stroke_hand_drawn { width } else { 0.0 },
-        ..default()
+impl SceneStrokes {
+    pub(crate) fn new(darkening: f32, width: f32, creases: bool, hand_drawn: bool) -> Self {
+        Self {
+            darkening,
+            width,
+            crease: if creases { 0.25 } else { 2.0 },
+            wobble: if hand_drawn { width } else { 0.0 },
+            ..default()
+        }
     }
 }
 
-fn follow_time_and_lens(time: Res<Time>, mut cameras: Query<(&mut SceneStrokes, &Projection)>) {
+pub(crate) fn follow_strokes(
+    time: Res<Time>,
+    mut cameras: Query<(&mut SceneStrokes, &Projection)>,
+) {
     let seed = (time.elapsed_secs_wrapped() * BOIL_RATE).floor();
     for (mut strokes, projection) in &mut cameras {
         let fade_depth = match projection {

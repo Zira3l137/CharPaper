@@ -1,5 +1,4 @@
 mod actor;
-mod ambient_occlusion;
 mod animated;
 mod assets;
 mod bevy_fixes;
@@ -7,7 +6,6 @@ mod camera;
 mod character;
 mod clips;
 mod config;
-mod depth_of_field;
 mod dither;
 mod environment;
 mod facing;
@@ -33,10 +31,8 @@ mod soundscape;
 mod span;
 mod stage;
 mod state;
-mod strokes;
 mod suite;
 mod sun;
-mod taa;
 mod thumbnails;
 
 pub use assets::ARMATURE_SOURCE;
@@ -104,7 +100,7 @@ impl Plugin for ScenePlugin {
             .insert_resource(GlobalAmbientLight::NONE)
             .add_plugins((
                 stage::StagePlugin,
-                ambient_occlusion::AmbientOcclusionPlugin,
+                post::AmbientOcclusionPlugin,
                 suite::SuitePlugin,
                 character::CharacterPlugin,
                 clips::ClipsPlugin,
@@ -120,7 +116,7 @@ impl Plugin for ScenePlugin {
             ))
             .add_plugins((
                 fog::FogPlugin,
-                depth_of_field::DepthOfFieldPlugin,
+                post::DepthOfFieldPlugin,
                 look::LookPlugin,
                 lut::LutPlugin,
                 props::PropsPlugin,
@@ -132,9 +128,9 @@ impl Plugin for ScenePlugin {
                 gaze::GazePlugin,
                 soundscape::SoundscapePlugin,
                 span::SpanPlugin,
-                strokes::StrokesPlugin,
+                post::StrokesPlugin,
                 facing::FacingPlugin,
             ))
-            .add_plugins((live::LivePlugin, taa::TaaPlugin, mirror::MirrorPlugin));
+            .add_plugins((live::LivePlugin, post::TaaPlugin, mirror::MirrorPlugin));
     }
 }
