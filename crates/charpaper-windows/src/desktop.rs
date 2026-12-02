@@ -6,8 +6,6 @@ use tracing::error;
 use tracing::info;
 use tracing::warn;
 use windows_sys::Win32::Foundation::SetLastError;
-use windows_sys::Win32::UI::WindowsAndMessaging::GWL_EXSTYLE;
-use windows_sys::Win32::UI::WindowsAndMessaging::GWL_STYLE;
 use windows_sys::Win32::UI::WindowsAndMessaging::HWND_BOTTOM;
 use windows_sys::Win32::UI::WindowsAndMessaging::LWA_ALPHA;
 use windows_sys::Win32::UI::WindowsAndMessaging::SMTO_NORMAL;
@@ -32,6 +30,7 @@ use crate::options::AttachStrategy;
 use crate::options::Options;
 use crate::sys;
 use crate::sys::Hwnd;
+use crate::sys::WindowStyle;
 
 const WORKER_W_REQUEST_TIMEOUT_MS: u32 = 1000;
 
@@ -202,9 +201,9 @@ fn attach_raised(
     options: &Options,
 ) -> Result<Hwnd, WallpaperError> {
     // Styles must be set before SetParent. WS_EX_LAYERED added afterwards can silently fail.
-    let style = sys::get_window_long_ptr(hwnd, GWL_STYLE);
+    let style = sys::window_style(hwnd, WindowStyle::Standard);
     let child = style | WS_CHILD as isize;
-    sys::set_window_long_ptr(hwnd, GWL_STYLE, child);
+    sys::set_window_style(hwnd, WindowStyle::Standard, child);
     debug!("added WS_CHILD (style {style:#x} -> {child:#x})");
 
     if options.not_layered {
@@ -220,10 +219,10 @@ fn attach_raised(
 }
 
 fn make_layered(hwnd: Hwnd) {
-    let ex = sys::get_window_long_ptr(hwnd, GWL_EXSTYLE);
+    let ex = sys::window_style(hwnd, WindowStyle::Extended);
     let layered = WS_EX_LAYERED as isize;
     if ex & layered == 0 {
-        sys::set_window_long_ptr(hwnd, GWL_EXSTYLE, ex | layered);
+        sys::set_window_style(hwnd, WindowStyle::Extended, ex | layered);
     }
     let ok = unsafe { SetLayeredWindowAttributes(hwnd.0, 0, 255, LWA_ALPHA) };
     debug!("WS_EX_LAYERED + alpha 255 applied (ok={})", ok != 0);
@@ -325,7 +324,7 @@ pub fn dump_window_tree() -> Vec<String> {
             rect.top,
             rect.right - rect.left,
             rect.bottom - rect.top,
-            sys::get_window_long_ptr(top, GWL_EXSTYLE),
+            sys::window_style(top, WindowStyle::Extended),
         ));
 
         for (i, child) in sys::child_windows(top).into_iter().enumerate() {

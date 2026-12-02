@@ -62,16 +62,8 @@ fn display_names() -> HashMap<String, Names> {
     let mut out = HashMap::new();
     for path in active_paths().unwrap_or_default() {
         let (source, target) = (&path.sourceInfo, &path.targetInfo);
-        let gdi = device_info::<DISPLAYCONFIG_SOURCE_DEVICE_NAME>(
-            DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME,
-            source.adapterId,
-            source.id,
-        );
-        let monitor = device_info::<DISPLAYCONFIG_TARGET_DEVICE_NAME>(
-            DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME,
-            target.adapterId,
-            target.id,
-        );
+        let gdi = device_info::<DISPLAYCONFIG_SOURCE_DEVICE_NAME>(source.adapterId, source.id);
+        let monitor = device_info::<DISPLAYCONFIG_TARGET_DEVICE_NAME>(target.adapterId, target.id);
         let (Some(gdi), Some(monitor)) = (gdi, monitor) else {
             continue;
         };
@@ -121,23 +113,40 @@ fn active_paths() -> Option<Vec<DISPLAYCONFIG_PATH_INFO>> {
     None
 }
 
-// Every DISPLAYCONFIG_*_NAME request starts with the same header saying what is asked and
-// how big the struct is; Windows fills in the rest.
-trait DeviceInfo: Copy {}
-impl DeviceInfo for DISPLAYCONFIG_SOURCE_DEVICE_NAME {}
-impl DeviceInfo for DISPLAYCONFIG_TARGET_DEVICE_NAME {}
+/// A packet that Win32 can fill through its leading device information header.
+///
+/// # Safety
+///
+/// The type must have a `DISPLAYCONFIG_DEVICE_INFO_HEADER` at offset zero and be the
+/// writable packet layout for `KIND`, including all trailing fields.
+unsafe trait DeviceInfo: Default {
+    const KIND: DISPLAYCONFIG_DEVICE_INFO_TYPE;
+}
 
-fn device_info<T: DeviceInfo>(
-    kind: DISPLAYCONFIG_DEVICE_INFO_TYPE,
-    adapter_id: LUID,
-    id: u32,
-) -> Option<T> {
-    // SAFETY: all zeroes is a valid value of both: they hold only numbers and arrays of them.
-    let mut request: T = unsafe { std::mem::zeroed() };
-    let header = &mut request as *mut T as *mut DISPLAYCONFIG_DEVICE_INFO_HEADER;
-    let size = size_of::<T>() as u32;
-    let filled = DISPLAYCONFIG_DEVICE_INFO_HEADER { r#type: kind, size, adapterId: adapter_id, id };
-    unsafe { header.write(filled) };
-    let ok = unsafe { DisplayConfigGetDeviceInfo(header) } == 0;
+// SAFETY: the Win32 source packet is repr(C) with the header first and the source name after it.
+unsafe impl DeviceInfo for DISPLAYCONFIG_SOURCE_DEVICE_NAME {
+    const KIND: DISPLAYCONFIG_DEVICE_INFO_TYPE = DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME;
+}
+
+// SAFETY: the Win32 target packet is repr(C) with the header first and the target data after it.
+unsafe impl DeviceInfo for DISPLAYCONFIG_TARGET_DEVICE_NAME {
+    const KIND: DISPLAYCONFIG_DEVICE_INFO_TYPE = DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME;
+}
+
+fn device_info<T: DeviceInfo>(adapter_id: LUID, id: u32) -> Option<T> {
+    let mut request = T::default();
+    let header = (&raw mut request).cast::<DISPLAYCONFIG_DEVICE_INFO_HEADER>();
+    let filled = DISPLAYCONFIG_DEVICE_INFO_HEADER {
+        r#type: T::KIND,
+        size: size_of::<T>() as u32,
+        adapterId: adapter_id,
+        id,
+    };
+    // SAFETY: DeviceInfo ties the packet layout and size to KIND, and the pointer covers the
+    // whole writable packet for the duration of the call.
+    let ok = unsafe {
+        header.write(filled);
+        DisplayConfigGetDeviceInfo(header) == 0
+    };
     ok.then_some(request)
 }

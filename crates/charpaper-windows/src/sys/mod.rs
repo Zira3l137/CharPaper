@@ -34,6 +34,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::FindWindowW;
 use windows_sys::Win32::UI::WindowsAndMessaging::GA_PARENT;
 use windows_sys::Win32::UI::WindowsAndMessaging::GA_ROOT;
 use windows_sys::Win32::UI::WindowsAndMessaging::GWL_EXSTYLE;
+use windows_sys::Win32::UI::WindowsAndMessaging::GWL_STYLE;
 use windows_sys::Win32::UI::WindowsAndMessaging::GetAncestor;
 use windows_sys::Win32::UI::WindowsAndMessaging::GetClassNameW;
 use windows_sys::Win32::UI::WindowsAndMessaging::GetCursorPos;
@@ -89,16 +90,31 @@ pub fn from_wide(buffer: &[u16]) -> String {
     OsString::from_wide(&buffer[..end]).to_string_lossy().into_owned()
 }
 
-pub fn get_window_long_ptr(hwnd: Hwnd, index: WINDOW_LONG_PTR_INDEX) -> isize {
-    unsafe { GetWindowLongPtrW(hwnd.0, index) }
+#[derive(Clone, Copy)]
+pub enum WindowStyle {
+    Standard,
+    Extended,
 }
 
-// 0 means either failure or an old value of 0. Clearing the error code first lets
-// callers tell them apart.
-pub fn set_window_long_ptr(hwnd: Hwnd, index: WINDOW_LONG_PTR_INDEX, value: isize) -> isize {
+impl WindowStyle {
+    fn index(self) -> WINDOW_LONG_PTR_INDEX {
+        match self {
+            Self::Standard => GWL_STYLE,
+            Self::Extended => GWL_EXSTYLE,
+        }
+    }
+}
+
+pub fn window_style(hwnd: Hwnd, style: WindowStyle) -> isize {
+    // SAFETY: the index selects a style bitfield on an opaque window handle.
+    unsafe { GetWindowLongPtrW(hwnd.0, style.index()) }
+}
+
+pub fn set_window_style(hwnd: Hwnd, style: WindowStyle, value: isize) {
+    // SAFETY: the index selects a style bitfield, so value is never used as a pointer.
     unsafe {
         SetLastError(0);
-        SetWindowLongPtrW(hwnd.0, index, value)
+        SetWindowLongPtrW(hwnd.0, style.index(), value);
     }
 }
 
@@ -160,7 +176,7 @@ pub fn screen_to_client(hwnd: Hwnd, screen: POINT) -> Option<POINT> {
 }
 
 pub fn has_ex_style(hwnd: Hwnd, style: u32) -> bool {
-    !hwnd.is_null() && (get_window_long_ptr(hwnd, GWL_EXSTYLE) & style as isize) != 0
+    !hwnd.is_null() && (window_style(hwnd, WindowStyle::Extended) & style as isize) != 0
 }
 
 pub fn find_window(class: &str) -> Hwnd {

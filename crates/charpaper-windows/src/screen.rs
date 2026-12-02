@@ -1,6 +1,6 @@
 use std::ffi::c_void;
 use std::sync::Once;
-use std::sync::atomic::AtomicU8;
+use std::sync::atomic::AtomicU32;
 use std::sync::atomic::Ordering;
 
 use tracing::warn;
@@ -13,10 +13,10 @@ use windows_sys::Win32::UI::WindowsAndMessaging::PBT_POWERSETTINGCHANGE;
 use windows_sys::core::GUID;
 
 // What Windows says of the screens: 0 off, 1 on, 2 dimmed.
-const OFF: u8 = 0;
-const ON: u8 = 1;
+const OFF: u32 = 0;
+const ON: u32 = 1;
 
-static SCREENS: AtomicU8 = AtomicU8::new(ON);
+static SCREENS: AtomicU32 = AtomicU32::new(ON);
 static WATCHING: Once = Once::new();
 
 // Whether Windows turned the screens off, as its power settings do after a while, without
@@ -53,13 +53,22 @@ unsafe extern "system" fn changed(
     kind: u32,
     setting: *const c_void,
 ) -> u32 {
-    if kind == PBT_POWERSETTINGCHANGE && !setting.is_null() {
-        // SAFETY: for PBT_POWERSETTINGCHANGE, `setting` points at a POWERBROADCAST_SETTING whose
-        // data, one byte for this setting, follows it.
-        let setting = unsafe { &*(setting as *const POWERBROADCAST_SETTING) };
-        if same(&setting.PowerSetting, &GUID_CONSOLE_DISPLAY_STATE) && setting.DataLength >= 1 {
-            SCREENS.store(setting.Data[0], Ordering::Relaxed);
-        }
+    if kind != PBT_POWERSETTINGCHANGE || setting.is_null() {
+        return 0;
+    }
+    let setting = setting.cast::<POWERBROADCAST_SETTING>();
+    // SAFETY: Windows supplies the fixed header for this event. Read its fields without
+    // borrowing a full struct because the payload is variable-length.
+    let (guid, length) = unsafe {
+        (
+            (&raw const (*setting).PowerSetting).read_unaligned(),
+            (&raw const (*setting).DataLength).read_unaligned(),
+        )
+    };
+    if same(&guid, &GUID_CONSOLE_DISPLAY_STATE) && length == size_of::<u32>() as u32 {
+        // SAFETY: DataLength confirms that the payload contains the display state's DWORD.
+        let state = unsafe { (&raw const (*setting).Data).cast::<u32>().read_unaligned() };
+        SCREENS.store(state, Ordering::Relaxed);
     }
     0
 }
@@ -67,4 +76,31 @@ unsafe extern "system" fn changed(
 // windows-sys's GUID has no PartialEq.
 fn same(a: &GUID, b: &GUID) -> bool {
     (a.data1, a.data2, a.data3, a.data4) == (b.data1, b.data2, b.data3, b.data4)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_display_notification_needs_a_full_dword() {
+        #[repr(C)]
+        struct Notification {
+            guid: GUID,
+            length: u32,
+            data: u32,
+        }
+
+        let mut setting = Notification { guid: GUID_CONSOLE_DISPLAY_STATE, length: 1, data: OFF };
+        let event = PBT_POWERSETTINGCHANGE;
+
+        // SAFETY: this fixture has the fixed header layout and accessible storage for four bytes.
+        unsafe { changed(std::ptr::null(), event, (&raw const setting).cast()) };
+        assert_eq!(SCREENS.load(Ordering::Relaxed), ON);
+
+        setting.length = 4;
+        // SAFETY: the fixture now also declares its full four-byte payload.
+        unsafe { changed(std::ptr::null(), event, (&raw const setting).cast()) };
+        assert_eq!(SCREENS.swap(ON, Ordering::Relaxed), OFF);
+    }
 }
