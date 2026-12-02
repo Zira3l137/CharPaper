@@ -11,12 +11,15 @@ use charpaper_suite::ChainCursor;
 use charpaper_suite::ClipMode;
 use charpaper_suite::EyeKind;
 use charpaper_suite::LookEdits;
+use charpaper_suite::Manifest;
 use charpaper_suite::Post;
 use charpaper_suite::ResolvedLook;
 use charpaper_suite::Suite;
 use charpaper_suite::SuiteError;
+use charpaper_suite::SuiteFiles;
 use charpaper_suite::Tonemapping;
 use charpaper_suite::Trigger;
+use charpaper_suite::discover;
 
 const ACCESSORS: &str = r#""buffers": [{"uri": "unused.bin", "byteLength": 64}],
 "bufferViews": [{"buffer": 0, "byteLength": 64}],
@@ -304,6 +307,54 @@ fn bad_manifests_are_rejected() {
         let err = Fixture::new(name, manifest).load().unwrap_err();
         assert!(err.to_string().contains(expected), "{name}: {err}");
     }
+}
+
+#[test]
+fn discovery_lists_manifests_before_trying_to_load_them() {
+    let fixture = Fixture::new("discovery", "schema = 2");
+    fixture.write("z-valid/suite.toml", "schema = 2");
+    fixture.write("z-valid/model.gltf", model());
+    fixture.write("a-broken/suite.toml", "[unfinished");
+    fixture.write("unlisted/model.gltf", model());
+
+    let broken = fixture.0.join("a-broken");
+    let valid = fixture.0.join("z-valid");
+    assert_eq!(discover(&fixture.0).unwrap(), [broken.clone(), valid.clone()]);
+    let err = Suite::load(&broken).unwrap_err();
+    assert!(matches!(err, SuiteError::Manifest { path, .. } if path == broken.join("suite.toml")));
+    assert_eq!(Suite::load(&valid).unwrap().model, Path::new("model.gltf"));
+}
+
+#[test]
+fn resolution_uses_the_supplied_manifest_for_loose_and_packed_files() {
+    let fixture = Fixture::new("resolve", "schema = 2");
+    fixture.write("spare.glb", "unread");
+    let manifest: Manifest = toml::from_str(
+        "schema = 2\nname = 'Supplied name'\n[character]\nmodel = './aki.gltf'\ndefault_skin = 'dress'",
+    )
+    .unwrap();
+    for root in [fixture.0.clone(), fixture.packed()] {
+        assert!(matches!(Suite::load(&root), Err(SuiteError::Ambiguous { .. })));
+        let suite = Suite::resolve(SuiteFiles::open(root).unwrap(), manifest.clone()).unwrap();
+        assert_eq!(suite.name, "Supplied name");
+        assert_eq!(suite.model, Path::new("aki.gltf"));
+        assert_eq!(suite.default_skin.as_deref(), Some("dress"));
+    }
+}
+
+#[test]
+fn header_validation_precedes_asset_resolution() {
+    let body = "[timeline]\nstart = 10\nend = 5\n[character.clips.unknown]";
+    let fixture = Fixture::new("header-first", &format!("schema = 1\n{body}"));
+    assert!(matches!(fixture.load(), Err(SuiteError::Schema { found: 1, .. })));
+
+    fixture.write("suite.toml", format!("schema = 2\n{body}"));
+    assert!(matches!(fixture.load(), Err(SuiteError::Timeline(t)) if t.start == 10 && t.end == 5));
+
+    fixture.write("suite.toml", "schema = 2\n[character.clips.unknown]");
+    assert!(
+        matches!(fixture.load(), Err(SuiteError::UnknownEntry { kind: "clip", name }) if name == "unknown")
+    );
 }
 
 #[test]
