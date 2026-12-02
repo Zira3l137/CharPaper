@@ -1,6 +1,6 @@
-// No Bevy here. This crate is the seam between the engine and the OS backends: backends
-// implement WallpaperBackend without knowing Bevy exists, and the app drives them without
-// knowing what an HWND is.
+//! Contracts for attaching, monitoring and restoring desktops across platforms.
+//!
+//! The application selects a [`WallpaperBackend`] and calls it on the main thread.
 
 mod backend;
 mod config;

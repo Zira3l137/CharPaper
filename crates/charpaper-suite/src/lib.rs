@@ -1,4 +1,7 @@
-// Bevy-free: suites are plain data, so this builds fast and is easy to test.
+//! Suite manifests, asset discovery and look resolution without an engine dependency.
+//!
+//! [`Suite::load`] parses a manifest and resolves it against either loose files or a suite
+//! pack. [`discover`] lists candidate suites before validation.
 
 mod cascades;
 mod cube;
@@ -93,7 +96,7 @@ pub use shape_keys::mesh_shape_keys;
 pub use stamp::THUMBNAILS_DIR;
 pub use stamp::folder_stamp;
 
-// The repository keeps a copy in schemas/suite.schema.json; a test fails when it goes stale.
+/// The repository keeps a copy in schemas/suite.schema.json; a test fails when it goes stale.
 pub fn manifest_schema() -> String {
     let schema = schemars::schema_for!(Manifest);
     serde_json::to_string_pretty(&schema).expect("a schema always serializes") + "\n"

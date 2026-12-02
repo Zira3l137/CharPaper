@@ -50,9 +50,9 @@ use crate::suite::Remembered;
 use crate::suite::SuiteProblems;
 use crate::suite::starting_suite;
 
-// One scene running on its own: a suite with its character, environment and view, and what
-// the viewer picked for them. Everything a stage spawns hangs under it, so despawning it takes
-// all of that away. A stage runs while a screen shows it.
+/// A running suite with its own character, environment, camera and viewer choices.
+///
+/// Despawning the stage takes its children with it. A stage runs while a screen shows it.
 #[derive(Component)]
 #[require(
     Transform,
@@ -86,8 +86,8 @@ pub struct Stage;
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StageKey(pub StageId);
 
-// The stage the viewer is pointing at: the one under the cursor, which the panels show and
-// change.
+/// The stage the viewer is pointing at: the one under the cursor, which the panels show and
+/// change.
 #[derive(Resource, Default, Debug, Clone, Copy, PartialEq)]
 pub struct FocusedStage(pub Option<Entity>);
 
@@ -212,7 +212,7 @@ fn seed_of(memory: QueryItem<'_, '_, StageMemory>) -> StageSeed {
     }
 }
 
-// What the app saves: every stage's seed, running or not.
+/// What the app saves: every stage's seed, running or not.
 #[derive(SystemParam)]
 pub struct StageMemories<'w, 's> {
     seeds: Res<'w, StageSeeds>,
@@ -285,7 +285,7 @@ impl StageOf<'_, '_> {
     }
 }
 
-// What the panel reads: one of the focused stage's components.
+/// What the panel reads: one of the focused stage's components.
 #[derive(SystemParam)]
 pub struct Focused<'w, 's, T: Component> {
     focused: Res<'w, FocusedStage>,
@@ -298,7 +298,7 @@ impl<T: Component> Focused<'_, '_, T> {
     }
 }
 
-// What the panel changes: one of the focused stage's components.
+/// What the panel changes: one of the focused stage's components.
 #[derive(SystemParam)]
 pub struct FocusedMut<'w, 's, T: Component<Mutability = Mutable>> {
     focused: Res<'w, FocusedStage>,

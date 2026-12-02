@@ -23,7 +23,7 @@ const AMBIENCE_FILE: &str = "ambience.ogg";
 const SOUND_EXTENSIONS: &[&str] = &["ogg"];
 const ANIMATED_DIR: &str = "animated";
 
-// Whether each one loads is left to Suite::load, so one broken suite can't hide the others.
+/// Whether each one loads is left to Suite::load, so one broken suite can't hide the others.
 pub fn discover(dir: impl AsRef<Path>) -> Result<Vec<PathBuf>, SuiteError> {
     let dir = dir.as_ref();
     let mut found: Vec<PathBuf> =

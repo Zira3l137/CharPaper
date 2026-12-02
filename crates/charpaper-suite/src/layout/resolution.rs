@@ -31,6 +31,7 @@ const LUTS_DIR: &str = "luts";
 const SOUNDS_DIR: &str = "sounds";
 
 impl Suite {
+    /// Resolves a parsed manifest against an already opened suite.
     pub fn resolve(files: SuiteFiles, manifest: Manifest) -> Result<Self, SuiteError> {
         check_header(&manifest)?;
         let root = files.root();

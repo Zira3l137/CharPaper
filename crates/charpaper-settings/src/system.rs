@@ -63,14 +63,14 @@ impl GraphicsCard {
 #[derive(Resource, Default, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GraphicsCards(pub usize);
 
-// Whether the app starts when the user signs in. Not in state.toml: the OS keeps it, and the
-// app reads it from there, so the panel agrees with the OS's own list of startup apps. None
-// where the app can't arrange it.
+/// Whether the app starts when the user signs in. Not in state.toml: the OS keeps it, and the
+/// app reads it from there, so the panel agrees with the OS's own list of startup apps. None
+/// where the app can't arrange it.
 #[derive(Resource, Default, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StartAtLogin(pub Option<bool>);
 
-// Something the app opens for the viewer, outside itself: a folder in File Explorer, a page in
-// the browser.
+/// Something the app opens for the viewer, outside itself: a folder in File Explorer, a page in
+/// the browser.
 #[derive(Message, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OpenRequest {
     // Where characters go: `characters` next to the executable.

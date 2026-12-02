@@ -1,3 +1,8 @@
+//! Stages, actors, cameras and rendering for the suites shown by CharPaper.
+//!
+//! Each stage owns its live picks and can be shown on several screens. The panel reads and edits
+//! the focused stage through [`Focused`] and [`FocusedMut`].
+
 mod actor;
 mod animated;
 mod assets;
@@ -83,6 +88,7 @@ pub use thumbnails::Thumbnails;
 // What a screen shows wherever no stage draws, such as before its suite has loaded.
 const CLEAR_COLOR: Color = Color::srgb(0.05, 0.06, 0.09);
 
+/// Registers suite loading and the scene systems that follow the application's screens.
 pub struct ScenePlugin {
     pub config: SceneConfig,
 }

@@ -5,8 +5,8 @@ use bevy::prelude::*;
 use serde::Deserialize;
 use serde::Serialize;
 
-// Names a stage, as the letters A, B, C… the panel shows. Monitors showing the same stage show
-// the same scene.
+/// Names a stage, as the letters A, B, C… the panel shows. Monitors showing the same stage show
+/// the same scene.
 #[derive(
     Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
 )]
@@ -54,10 +54,10 @@ impl TryFrom<String> for StageId {
     }
 }
 
-// Which monitors the wallpaper shows on, and which stage each shows. None chosen is the primary
-// monitor alone, showing stage A, whichever monitor that is at the time. A chosen monitor that
-// is unplugged stays chosen and comes back with its monitor; while none of the chosen ones is
-// connected, the primary one stands in.
+/// Which monitors the wallpaper shows on, and which stage each shows. None chosen is the primary
+/// monitor alone, showing stage A, whichever monitor that is at the time. A chosen monitor that
+/// is unplugged stays chosen and comes back with its monitor; while none of the chosen ones is
+/// connected, the primary one stands in.
 #[derive(Resource, Default, Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ScreenSettings {
@@ -86,8 +86,8 @@ pub struct ChosenMonitor {
     pub stage: StageId,
 }
 
-// The monitors connected now, in the order they sit on the desk, left to right: what the
-// screen settings choose from. Not saved; the app reads them from the OS.
+/// The monitors connected now, in the order they sit on the desk, left to right: what the
+/// screen settings choose from. Not saved; the app reads them from the OS.
 #[derive(Resource, Default, Debug, Clone, PartialEq)]
 pub struct Monitors(pub Vec<MonitorEntry>);
 

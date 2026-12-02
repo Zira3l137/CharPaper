@@ -190,6 +190,7 @@ impl Suite {
         }
     }
 
+    /// Parses the suite manifest, opens its files and resolves its assets.
     pub fn load(root: impl AsRef<Path>) -> Result<Self, SuiteError> {
         let root = root.as_ref();
         let path = root.join(MANIFEST_FILE);

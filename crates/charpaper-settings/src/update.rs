@@ -1,6 +1,6 @@
 use bevy::prelude::*;
 
-// Where updating the app stands, for the panel. Not in state.toml: each run checks anew.
+/// Where updating the app stands, for the panel. Not in state.toml: each run checks anew.
 #[derive(Resource, Default, Debug, Clone, PartialEq, Eq)]
 pub enum UpdateStatus {
     // Nothing newer found, not yet checked, or not checking at all.
@@ -51,7 +51,7 @@ pub struct VersionNotes {
     pub sections: Vec<(String, Vec<String>)>,
 }
 
-// What the panel asks of the updater. All but Check are about the version it offers.
+/// What the panel asks of the updater. All but Check are about the version it offers.
 #[derive(Message, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UpdateAction {
     // Look for a newer version now, skipped or not, and install it if there is one.

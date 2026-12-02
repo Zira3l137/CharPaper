@@ -23,7 +23,7 @@ impl Default for Volumes {
     }
 }
 
-// Which stage is heard, and when the app keeps quiet.
+/// Which stage is heard, and when the app keeps quiet.
 #[derive(Resource, Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Hearing {

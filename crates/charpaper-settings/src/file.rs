@@ -23,7 +23,7 @@ use crate::ui::UiState;
 pub const STATE_FILE: &str = "state.toml";
 const STATE_VERSION: i64 = 1;
 
-// Everything state.toml holds. The app inserts each part as a resource at startup.
+/// Everything state.toml holds. The app inserts each part as a resource at startup.
 #[derive(Serialize, Deserialize, Default, Debug, Clone, PartialEq)]
 #[serde(default)]
 pub struct SavedState {
@@ -36,7 +36,7 @@ pub struct SavedState {
     pub stages: StageSeeds,
 }
 
-// Problems are returned, not logged, because this runs before Bevy's logger exists.
+/// Problems are returned, not logged, because this runs before Bevy's logger exists.
 #[derive(Clone)]
 pub struct Loaded {
     pub state: SavedState,

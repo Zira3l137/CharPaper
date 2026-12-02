@@ -1,6 +1,6 @@
-// Bakes an environment's skybox, specular and diffuse cubemaps from the equirectangular
-// .hdr or .exr panorama its author lit the scene with in Blender. Bevy-free, like
-// charpaper-suite, so it builds fast and runs from the CLI without the engine.
+//! Bakes an environment's skybox, specular and diffuse cubemaps from an HDR or EXR panorama.
+//!
+//! The app and Blender exporter both use this engine-independent implementation.
 
 mod cube;
 mod filter;

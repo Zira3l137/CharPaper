@@ -8,8 +8,8 @@ use charpaper_suite::Suite;
 
 use crate::camera::ShownOrbit;
 
-// What the viewer asked for on a stage. Systems compare it with what is shown and catch up,
-// so writing here is how the UI switches things.
+/// What the viewer asked for on a stage. Systems compare it with what is shown and catch up,
+/// so writing here is how the UI switches things.
 #[derive(Component, Default, Debug)]
 pub struct CharacterState {
     pub suite: Option<String>,

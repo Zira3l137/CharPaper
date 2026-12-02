@@ -76,6 +76,7 @@ pub(crate) struct RowsDirty;
 pub(crate) type ShowFn = fn(&World, &FluentLanguageLoader) -> Option<Shown>;
 pub(crate) type ChangeFn = fn(&mut World, &Step);
 
+/// A tab's definition of a row and the operations that read and change its setting.
 pub(crate) struct Setting {
     pub label: Tr,
     // The sentence at the bottom of the panel while the pointer is on the row.

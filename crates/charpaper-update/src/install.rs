@@ -24,9 +24,9 @@ const BACKUP_PREFIX: &str = "charpaper-backup-";
 // locales/ is replaced whole and keeps nothing the release dropped. state.toml, the logs and
 // anything else the release doesn't ship stay as they are; characters/ is only added to.
 //
-// Windows won't overwrite or delete a running executable but will rename it, which is why
-// everything is moved rather than copied over: this works from the run being replaced, once
-// Bevy has stopped. If a move fails, those done so far are undone.
+/// Windows won't overwrite or delete a running executable but will rename it, which is why
+/// everything is moved rather than copied over: this works from the run being replaced, once
+/// Bevy has stopped. If a move fails, those done so far are undone.
 pub fn install(staged: &Staged, exe: &Path) -> Result<(), Error> {
     let app_dir = exe.parent().ok_or_else(|| Error::File {
         path: exe.to_path_buf(),

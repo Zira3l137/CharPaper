@@ -1,7 +1,6 @@
-// Updates the app from its GitHub releases: finds a newer stable version, downloads this
-// platform's archive and checks it against the release's SHA256SUMS.txt, unpacks it beside
-// the executable, and swaps it in once the app has stopped. Blocking throughout; the app
-// runs each step on a thread of its own.
+//! Finds a newer release, stages its verified archive and installs it after the app exits.
+//!
+//! Calls block while they work. The app runs network operations on a worker thread.
 
 mod download;
 mod install;

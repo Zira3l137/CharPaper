@@ -1,6 +1,7 @@
-// What the viewer chooses that is kept between runs, in state.toml next to the executable,
-// and the monitors the screen settings choose from. Plain data: whatever acts on a setting
-// turns it into engine values itself.
+//! Saved viewer choices and the live resources shared by the app, scene and panel.
+//!
+//! [`SavedState`] defines what goes in `state.toml`. Resources such as [`Monitors`] and
+//! [`UpdateStatus`] describe the current run. Runtime systems apply the stored choices.
 
 mod audio;
 mod file;

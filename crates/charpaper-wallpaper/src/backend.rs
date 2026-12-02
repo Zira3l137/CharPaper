@@ -51,9 +51,9 @@ pub struct DesktopCheck {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct WindowKey(pub u64);
 
-// A rectangle in physical pixels on the plane the OS lays every monitor out on. Coordinates
-// can be negative: Windows puts the primary monitor's corner at (0, 0), so a monitor left of
-// it starts below zero.
+/// A rectangle in physical pixels on the plane the OS lays every monitor out on. Coordinates
+/// can be negative: Windows puts the primary monitor's corner at (0, 0), so a monitor left of
+/// it starts below zero.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ScreenArea {
     pub x: i32,
@@ -82,11 +82,11 @@ impl ScreenArea {
     }
 }
 
-// Asks, from a thread of its own, whether the desktop the windows were last attached to is
-// gone. It must keep working while the app's own thread is stuck.
+/// Asks, from a thread of its own, whether the desktop the windows were last attached to is
+/// gone. It must keep working while the app's own thread is stuck.
 pub type DesktopWatch = Box<dyn Fn() -> bool + Send>;
 
-// Send + Sync so it fits in a Bevy Resource; callers keep to the main thread themselves.
+/// Send + Sync so it fits in a Bevy Resource; callers keep to the main thread themselves.
 pub trait WallpaperBackend: Send + Sync + 'static {
     fn name(&self) -> &'static str;
 

@@ -1,3 +1,8 @@
+//! CharPaper's settings panel and performance overlay.
+//!
+//! Tabs lay out their controls in `tabs/`. The row systems handle rendering, refresh and
+//! input for those controls.
+
 mod fonts;
 mod held;
 mod icons;
@@ -24,13 +29,13 @@ pub use locale::Locale;
 pub use locale::UiConfig;
 pub use tray::WakeApp;
 
-// Whether the pointer is on the panel or on the button that brings it back. The app keeps the
-// frame rate up meanwhile, so the panel answers at once whatever the scene's own pace.
+/// Whether the pointer is on the panel or on the button that brings it back. The app keeps the
+/// frame rate up meanwhile, so the panel answers at once whatever the scene's own pace.
 #[derive(Resource, Default, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PanelHovered(pub bool);
 
-// The collapsible settings panel on the desktop. A page of it is a module in `tabs/`, which lays
-// out sections of rows; a new tab is such a module plus a line in panel.rs.
+/// The collapsible settings panel on the desktop. A page of it is a module in `tabs/`, which lays
+/// out sections of rows; a new tab is such a module plus a line in panel.rs.
 pub struct SettingsPanelPlugin {
     pub config: UiConfig,
 }
