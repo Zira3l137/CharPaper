@@ -25,7 +25,7 @@ unsafe impl<A: GlobalAlloc> GlobalAlloc for CountingAllocator<A> {
     }
 
     unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
-        // SAFETY: as above.
+        // SAFETY: the caller provides a valid layout, passed on unchanged.
         let ptr = unsafe { self.0.alloc_zeroed(layout) };
         if !ptr.is_null() {
             counted(layout.size() as isize, 1);
@@ -34,13 +34,13 @@ unsafe impl<A: GlobalAlloc> GlobalAlloc for CountingAllocator<A> {
     }
 
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
-        // SAFETY: as above.
+        // SAFETY: ptr and layout belong to this same wrapped allocator by the caller's contract.
         unsafe { self.0.dealloc(ptr, layout) };
         counted(-(layout.size() as isize), -1);
     }
 
     unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
-        // SAFETY: as above.
+        // SAFETY: the caller guarantees ptr, the old layout and the new size for this allocator.
         let new = unsafe { self.0.realloc(ptr, layout, new_size) };
         if !new.is_null() {
             counted(new_size as isize - layout.size() as isize, 0);

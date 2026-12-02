@@ -94,6 +94,7 @@ impl MouseHook {
 impl Drop for MouseHook {
     fn drop(&mut self) {
         // Makes GetMessageW return 0 on the hook thread, which then unhooks and exits.
+        // SAFETY: the hook thread creates its queue before publishing its ID; WM_QUIT carries no pointers.
         unsafe { PostThreadMessageW(self.thread_id, WM_QUIT, 0, 0) };
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
@@ -108,22 +109,27 @@ fn run(sink: Sink, ready: mpsc::Sender<Result<u32, u32>>) {
     // A thread only gets a message queue on its first message call. Create it now so a
     // quick WM_QUIT from Drop has somewhere to land.
     let no_window = std::ptr::null_mut();
+    // SAFETY: msg is writable and a null HWND selects this thread's queue.
     unsafe { PeekMessageW(&mut msg, no_window, WM_USER, WM_USER, PM_NOREMOVE) };
 
     SINK.set(Some(sink));
 
+    // SAFETY: a null name requests the handle of the current executable.
     let module = unsafe { GetModuleHandleW(std::ptr::null()) };
+    // SAFETY: hook_proc has the WH_MOUSE_LL signature and lives in this executable.
     let hook = unsafe { SetWindowsHookExW(WH_MOUSE_LL, Some(hook_proc), module, 0) };
     if hook.is_null() {
         let _ = ready.send(Err(sys::last_error()));
         return;
     }
 
+    // SAFETY: the call takes no pointers and returns the ID of this hook thread.
     let _ = ready.send(Ok(unsafe { GetCurrentThreadId() }));
     debug!("low-level mouse hook installed");
 
     // The hook callback is delivered from inside GetMessageW; nothing else is posted here.
     loop {
+        // SAFETY: msg is writable and a null HWND selects this thread's queue.
         match unsafe { GetMessageW(&mut msg, no_window, 0, 0) } {
             0 => break,
             -1 => {
@@ -134,6 +140,7 @@ fn run(sink: Sink, ready: mpsc::Sender<Result<u32, u32>>) {
         }
     }
 
+    // SAFETY: hook is the non-null handle installed above and owned by this thread.
     unsafe { UnhookWindowsHookEx(hook) };
     SINK.set(None);
     debug!("low-level mouse hook removed");
@@ -159,5 +166,6 @@ unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -
     }
 
     // Always pass the event on. Returning non-zero would swallow it for the whole system.
+    // SAFETY: the hook handle is ignored and the original arguments are still valid here.
     unsafe { CallNextHookEx(std::ptr::null_mut(), code, wparam, lparam) }
 }

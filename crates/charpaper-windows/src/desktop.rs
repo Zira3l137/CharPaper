@@ -64,6 +64,7 @@ pub fn request_worker_w(progman: Hwnd) {
 
     for (wparam, lparam) in ATTEMPTS {
         let mut result: usize = 0;
+        // SAFETY: the WorkerW request passes integer parameters, and result is writable for this call.
         let sent = unsafe {
             SendMessageTimeoutW(
                 progman.0,
@@ -224,6 +225,7 @@ fn make_layered(hwnd: Hwnd) {
     if ex & layered == 0 {
         sys::set_window_style(hwnd, WindowStyle::Extended, ex | layered);
     }
+    // SAFETY: hwnd identifies our layered window; the remaining arguments are scalar.
     let ok = unsafe { SetLayeredWindowAttributes(hwnd.0, 0, 255, LWA_ALPHA) };
     debug!("WS_EX_LAYERED + alpha 255 applied (ok={})", ok != 0);
 }
@@ -231,6 +233,7 @@ fn make_layered(hwnd: Hwnd) {
 fn ensure_window_behind_icon_layer(hwnd: Hwnd, shell: &ShellWindows) {
     if !shell.defview.is_null() {
         let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+        // SAFETY: the two HWNDs identify windows, and the flags leave geometry and activation alone.
         let ok = unsafe { SetWindowPos(hwnd.0, shell.defview.0, 0, 0, 0, 0, flags) };
         debug!("placed below SHELLDLL_DefView (ok={})", ok != 0);
     } else {
@@ -248,6 +251,7 @@ fn ensure_worker_w_at_bottom(shell: &ShellWindows) {
         return;
     }
     let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+    // SAFETY: worker_w is an opaque HWND and HWND_BOTTOM is a documented z-order value.
     let ok = unsafe { SetWindowPos(shell.worker_w.0, HWND_BOTTOM, 0, 0, 0, 0, flags) };
     debug!("pushed WorkerW to the bottom of the z-order (ok={})", ok != 0);
 }
@@ -255,7 +259,9 @@ fn ensure_worker_w_at_bottom(shell: &ShellWindows) {
 fn set_parent(hwnd: Hwnd, parent: Hwnd) -> Result<(), WallpaperError> {
     // SetParent returns the old parent, and 0 means both "failed" and "had none".
     // Only the error code tells them apart.
+    // SAFETY: only the calling thread's last-error value is cleared.
     unsafe { SetLastError(0) };
+    // SAFETY: both HWNDs are opaque; a null parent requests detachment.
     let previous = Hwnd(unsafe { SetParent(hwnd.0, parent.0) });
     let code = sys::last_error();
     if previous.is_null() && code != 0 {
@@ -275,6 +281,7 @@ pub fn place(hwnd: Hwnd, parent: Hwnd, area: ScreenArea) -> Result<(), Wallpaper
     let (x, y) = (area.x - origin.left, area.y - origin.top);
     let (w, h) = (area.width as i32, area.height as i32);
     let flags = SWP_NOACTIVATE | SWP_NOZORDER;
+    // SAFETY: SWP_NOZORDER lets the insert-after argument be null; the geometry is scalar.
     let ok = unsafe { SetWindowPos(hwnd.0, std::ptr::null_mut(), x, y, w, h, flags) };
     if ok == 0 {
         return Err(WallpaperError::native("SetWindowPos(place)", sys::last_error()));
@@ -291,6 +298,7 @@ pub fn place(hwnd: Hwnd, parent: Hwnd, area: ScreenArea) -> Result<(), Wallpaper
 // has no such ghost, and there this would tear the WorkerW down instead.
 pub fn leave(windows: &[Hwnd]) {
     for &hwnd in windows {
+        // SAFETY: hwnd identifies a window the backend attached; SW_HIDE is a valid show command.
         unsafe { ShowWindow(hwnd.0, SW_HIDE) };
     }
     if !windows.is_empty() {
@@ -303,6 +311,7 @@ pub fn repaint() {
         return;
     }
     let null = std::ptr::null_mut();
+    // SAFETY: SPI_SETDESKWALLPAPER accepts a null path to reread the stored wallpaper.
     let ok = unsafe { SystemParametersInfoW(SPI_SETDESKWALLPAPER, 0, null, SPIF_UPDATEINIFILE) };
     debug!("repainted the desktop (ok={})", ok != 0);
 }

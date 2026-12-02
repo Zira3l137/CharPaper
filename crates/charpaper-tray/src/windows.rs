@@ -84,6 +84,7 @@ impl Tray {
 
     pub fn show(&self, menu: TrayMenu) {
         *self.next.lock().unwrap_or_else(PoisonError::into_inner) = Some(menu);
+        // SAFETY: the tray thread publishes its ID after creating a queue, and the message has no pointer payload.
         unsafe { PostThreadMessageW(self.thread_id, NEW_MENU, 0, 0) };
     }
 
@@ -96,6 +97,7 @@ impl Tray {
 // pointer passes over it.
 impl Drop for Tray {
     fn drop(&mut self) {
+        // SAFETY: the tray thread created its queue before startup returned; WM_QUIT carries no pointers.
         unsafe { PostThreadMessageW(self.thread_id, WM_QUIT, 0, 0) };
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
@@ -115,6 +117,7 @@ fn run(
     // A thread only gets a message queue on its first message call. Made now, so a menu or a
     // quit posted right after start has somewhere to land.
     let no_window = std::ptr::null_mut();
+    // SAFETY: msg is writable and a null HWND selects this thread's queue.
     unsafe { PeekMessageW(&mut msg, no_window, WM_USER, WM_USER, PM_NOREMOVE) };
 
     // A check item ticks or unticks itself when clicked, whether or not the app agrees, so a
@@ -140,12 +143,14 @@ fn run(
             return;
         }
     };
+    // SAFETY: the call takes no pointers and returns the ID of the thread holding the tray icon.
     let _ = ready.send(Ok(unsafe { GetCurrentThreadId() }));
 
     // A message posted while the menu is open can be lost to the menu's own loop, so the next
     // menu waits in `next` and is looked for after every message, not just its own.
     let mut shown = menu;
     loop {
+        // SAFETY: msg is writable and receives a message from this thread's queue.
         match unsafe { GetMessageW(&mut msg, no_window, 0, 0) } {
             0 => break,
             -1 => {
@@ -155,6 +160,7 @@ fn run(
             _ => {}
         }
         if !(msg.hwnd.is_null() && msg.message == NEW_MENU) {
+            // SAFETY: GetMessageW initialized msg on the thread that owns the tray window.
             unsafe {
                 TranslateMessage(&msg);
                 DispatchMessageW(&msg);

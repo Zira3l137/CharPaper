@@ -20,7 +20,9 @@ pub fn open(target: &str) {
     let owned = target.to_owned();
     let spawned = thread::Builder::new().name("open".into()).spawn(move || {
         let flags = (COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) as u32;
+        // SAFETY: the reserved pointer is null and the flags select this thread's STA.
         let com = unsafe { CoInitializeEx(ptr::null(), flags) } >= 0;
+        // SAFETY: verb and file are owned, nul-terminated UTF-16 strings that live through the call.
         let result = unsafe {
             ShellExecuteW(
                 ptr::null_mut(),
@@ -37,6 +39,7 @@ pub fn open(target: &str) {
             warn!("cannot open {owned}: error {}", result as isize);
         }
         if com {
+            // SAFETY: this thread matched a successful initialization and holds no COM objects.
             unsafe { CoUninitialize() };
         }
     });

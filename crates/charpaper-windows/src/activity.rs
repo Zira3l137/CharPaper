@@ -45,6 +45,7 @@ pub fn desktop_activity(windows: &[(WindowKey, Hwnd)]) -> DesktopActivity {
 // only one that covers them.
 fn notification_state() -> Option<QUERY_USER_NOTIFICATION_STATE> {
     let mut state = 0;
+    // SAFETY: state is writable storage for one QUERY_USER_NOTIFICATION_STATE.
     let ok = unsafe { SHQueryUserNotificationState(&mut state) } == 0;
     ok.then_some(state)
 }
@@ -56,10 +57,12 @@ fn fullscreen_app(state: Option<QUERY_USER_NOTIFICATION_STATE>) -> bool {
 
     // Borderless "fullscreen" games often go unreported, so a foreground window filling its
     // monitor counts too.
+    // SAFETY: no input pointers; a missing foreground window is represented by null.
     let foreground = Hwnd(unsafe { GetForegroundWindow() });
     if foreground.is_null() || is_shell(foreground) {
         return false;
     }
+    // SAFETY: foreground is a non-null HWND returned by USER32; no Rust storage is passed.
     let monitor = unsafe { MonitorFromWindow(foreground.0, MONITOR_DEFAULTTONEAREST) };
     match (sys::window_rect(foreground), sys::monitor_info(monitor)) {
         (Some(window), Some(info)) => contains(&window, &info.rcMonitor),
@@ -73,6 +76,7 @@ fn covered_windows(windows: &[(WindowKey, Hwnd)]) -> Vec<WindowKey> {
     let work_areas: Vec<(WindowKey, RECT)> = windows
         .iter()
         .filter_map(|&(key, hwnd)| {
+            // SAFETY: hwnd is an opaque window handle from our attachment; Win32 handles stale handles.
             let monitor = unsafe { MonitorFromWindow(hwnd.0, MONITOR_DEFAULTTONEAREST) };
             Some((key, sys::monitor_info(monitor)?.rcWork))
         })
@@ -99,11 +103,13 @@ fn edges(rect: &RECT) -> Edges {
 
 fn power_status() -> Option<SYSTEM_POWER_STATUS> {
     let mut status = SYSTEM_POWER_STATUS::default();
+    // SAFETY: status is writable storage for the full SYSTEM_POWER_STATUS structure.
     let ok = unsafe { GetSystemPowerStatus(&mut status) } != 0;
     ok.then_some(status)
 }
 
 fn is_ordinary(hwnd: Hwnd) -> bool {
+    // SAFETY: both calls take opaque HWNDs and report false for a missing window.
     if unsafe { IsWindowVisible(hwnd.0) } == 0 || unsafe { IsIconic(hwnd.0) } != 0 {
         return false;
     }
@@ -115,6 +121,7 @@ fn is_ordinary(hwnd: Hwnd) -> bool {
     let mut cloaked = 0u32;
     let size = size_of::<u32>() as u32;
     let value = &mut cloaked as *mut u32 as *mut _;
+    // SAFETY: DWMWA_CLOAKED writes one DWORD, which value points to and size describes.
     let result = unsafe { DwmGetWindowAttribute(hwnd.0, DWMWA_CLOAKED as u32, value, size) };
     result != 0 || cloaked == 0
 }

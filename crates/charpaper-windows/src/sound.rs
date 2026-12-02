@@ -64,17 +64,20 @@ impl Drop for OtherSound {
 
 fn listen(heard: &AtomicBool, stop: &AtomicBool) {
     // Every COM object made here must be gone before CoUninitialize, so they live in `poll`.
+    // SAFETY: the reserved pointer is null and this worker uses the multithreaded apartment.
     let ready = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
     if let Err(err) = ready.ok() {
         warn!("cannot watch other apps' sound: {err}");
         return;
     }
     poll(heard, stop);
+    // SAFETY: poll has dropped its interfaces, and initialization succeeded on this thread.
     unsafe { CoUninitialize() };
 }
 
 fn poll(heard: &AtomicBool, stop: &AtomicBool) {
     let devices: IMMDeviceEnumerator =
+        // SAFETY: this thread initialized COM and the enumerator CLSID is used without aggregation.
         match unsafe { CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL) } {
             Ok(devices) => devices,
             Err(err) => {
@@ -106,6 +109,7 @@ fn poll(heard: &AtomicBool, stop: &AtomicBool) {
 
 // The default device is asked for each time, since it changes when headphones go in.
 fn others_playing(devices: &IMMDeviceEnumerator, own: u32) -> Result<bool> {
+    // SAFETY: poll keeps COM initialized and these interfaces stay in the same apartment.
     unsafe {
         let speakers = devices.GetDefaultAudioEndpoint(eRender, eConsole)?;
         let manager: IAudioSessionManager2 = speakers.Activate(CLSCTX_ALL, None)?;
@@ -124,6 +128,7 @@ fn others_playing(devices: &IMMDeviceEnumerator, own: u32) -> Result<bool> {
 // in the volume mixer, and loud enough right now.
 fn is_heard(session: &IAudioSessionControl, own: u32) -> bool {
     let heard = || -> Result<bool> {
+        // SAFETY: the session stays alive in the current thread's COM apartment.
         unsafe {
             if session.GetState()? != AudioSessionStateActive {
                 return Ok(false);

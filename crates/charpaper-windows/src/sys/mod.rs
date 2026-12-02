@@ -57,6 +57,7 @@ pub struct Hwnd(pub HWND);
 
 // SAFETY: as above; nothing is ever read or written through the pointer.
 unsafe impl Send for Hwnd {}
+// SAFETY: sharing this opaque identifier does not let Rust threads dereference it.
 unsafe impl Sync for Hwnd {}
 
 impl Hwnd {
@@ -80,7 +81,7 @@ impl fmt::LowerHex for Hwnd {
     }
 }
 
-// Keep the Vec alive while its pointer is used: `wide(s).as_ptr()` inline dangles.
+// Keep the Vec alive for as long as Win32 can use its pointer.
 pub fn wide(s: &str) -> Vec<u16> {
     OsStr::new(s).encode_wide().chain(std::iter::once(0)).collect()
 }
@@ -119,11 +120,13 @@ pub fn set_window_style(hwnd: Hwnd, style: WindowStyle, value: isize) {
 }
 
 pub fn last_error() -> u32 {
+    // SAFETY: only the current thread's last-error state is read.
     unsafe { GetLastError() }
 }
 
 pub fn class_name(hwnd: Hwnd) -> String {
     let mut buffer = [0u16; 256];
+    // SAFETY: the stack buffer is writable and its length is passed in UTF-16 code units.
     let len = unsafe { GetClassNameW(hwnd.0, buffer.as_mut_ptr(), buffer.len() as i32) };
     if len <= 0 {
         return String::new();
@@ -133,6 +136,7 @@ pub fn class_name(hwnd: Hwnd) -> String {
 
 pub fn window_title(hwnd: Hwnd) -> String {
     let mut buffer = [0u16; 512];
+    // SAFETY: the stack buffer is writable and its length is passed in UTF-16 code units.
     let len = unsafe { GetWindowTextW(hwnd.0, buffer.as_mut_ptr(), buffer.len() as i32) };
     if len <= 0 {
         return String::new();
@@ -142,35 +146,42 @@ pub fn window_title(hwnd: Hwnd) -> String {
 
 pub fn window_rect(hwnd: Hwnd) -> Option<RECT> {
     let mut rect = RECT::default();
+    // SAFETY: rect is live writable RECT storage and hwnd is an opaque handle.
     let ok = unsafe { GetWindowRect(hwnd.0, &mut rect) };
     (ok != 0).then_some(rect)
 }
 
 pub fn is_window(hwnd: Hwnd) -> bool {
+    // SAFETY: the call accepts an opaque HWND, including a stale one, and returns a boolean.
     unsafe { IsWindow(hwnd.0) != 0 }
 }
 
 pub fn window_from_point(point: POINT) -> Hwnd {
+    // SAFETY: the point is passed by value and the result is only kept as a handle.
     Hwnd(unsafe { WindowFromPoint(point) })
 }
 
 pub fn root_ancestor(hwnd: Hwnd) -> Hwnd {
+    // SAFETY: hwnd is an opaque handle and GA_ROOT selects a documented relationship.
     Hwnd(unsafe { GetAncestor(hwnd.0, GA_ROOT) })
 }
 
 // The window a child sits in. GetParent would answer with the owner for some windows instead.
 pub fn parent(hwnd: Hwnd) -> Hwnd {
+    // SAFETY: hwnd is an opaque handle and GA_PARENT selects a documented relationship.
     Hwnd(unsafe { GetAncestor(hwnd.0, GA_PARENT) })
 }
 
 pub fn cursor_pos() -> Option<POINT> {
     let mut point = POINT::default();
+    // SAFETY: point is writable POINT storage for the duration of the call.
     let ok = unsafe { GetCursorPos(&mut point) };
     (ok != 0).then_some(point)
 }
 
 pub fn screen_to_client(hwnd: Hwnd, screen: POINT) -> Option<POINT> {
     let mut point = screen;
+    // SAFETY: point is live writable storage initialized with screen coordinates.
     let ok = unsafe { ScreenToClient(hwnd.0, &mut point) };
     (ok != 0).then_some(point)
 }
@@ -181,16 +192,19 @@ pub fn has_ex_style(hwnd: Hwnd, style: u32) -> bool {
 
 pub fn find_window(class: &str) -> Hwnd {
     let class = wide(class);
+    // SAFETY: class is a live, nul-terminated buffer; null leaves the title unspecified.
     Hwnd(unsafe { FindWindowW(class.as_ptr(), std::ptr::null()) })
 }
 
 pub fn find_window_ex(parent: Hwnd, after: Hwnd, class: &str) -> Hwnd {
     let class = wide(class);
+    // SAFETY: class is a live, nul-terminated buffer and parent and after are opaque HWNDs.
     Hwnd(unsafe { FindWindowExW(parent.0, after.0, class.as_ptr(), std::ptr::null()) })
 }
 
 // `lparam` must be a `*mut Vec<Hwnd>` that outlives the enumeration.
 unsafe extern "system" fn collect_callback(hwnd: HWND, lparam: LPARAM) -> BOOL {
+    // SAFETY: the synchronous enumeration supplies the caller's live Vec pointer.
     let out = unsafe { &mut *(lparam as *mut Vec<Hwnd>) };
     out.push(Hwnd(hwnd));
     1
@@ -198,6 +212,7 @@ unsafe extern "system" fn collect_callback(hwnd: HWND, lparam: LPARAM) -> BOOL {
 
 pub fn top_level_windows() -> Vec<Hwnd> {
     let mut out: Vec<Hwnd> = Vec::new();
+    // SAFETY: enumeration is synchronous and every callback receives the same live Vec pointer.
     unsafe { EnumWindows(Some(collect_callback), &mut out as *mut Vec<Hwnd> as LPARAM) };
     out
 }
@@ -208,6 +223,7 @@ pub fn child_windows(parent: Hwnd) -> Vec<Hwnd> {
         return out;
     }
     let lparam = &mut out as *mut Vec<Hwnd> as LPARAM;
+    // SAFETY: enumeration is synchronous and the callback borrows out only during the call.
     unsafe { EnumChildWindows(parent.0, Some(collect_callback), lparam) };
     out
 }
@@ -219,6 +235,7 @@ unsafe extern "system" fn collect_monitor(
     _rect: *mut RECT,
     lparam: LPARAM,
 ) -> BOOL {
+    // SAFETY: the synchronous enumeration supplies the caller's live Vec pointer.
     let out = unsafe { &mut *(lparam as *mut Vec<HMONITOR>) };
     out.push(monitor);
     1
@@ -228,12 +245,14 @@ pub fn display_monitors() -> Vec<HMONITOR> {
     let mut out: Vec<HMONITOR> = Vec::new();
     let lparam = &mut out as *mut Vec<HMONITOR> as LPARAM;
     let everywhere = std::ptr::null();
+    // SAFETY: the null DC and rectangle select all monitors, and out lives through enumeration.
     unsafe { EnumDisplayMonitors(std::ptr::null_mut(), everywhere, Some(collect_monitor), lparam) };
     out
 }
 
 pub fn monitor_info(monitor: HMONITOR) -> Option<MONITORINFO> {
     let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+    // SAFETY: info is writable MONITORINFO storage with cbSize set to its full size.
     let ok = !monitor.is_null() && unsafe { GetMonitorInfoW(monitor, &mut info) } != 0;
     ok.then_some(info)
 }
@@ -245,6 +264,7 @@ pub fn monitor_info_ex(monitor: HMONITOR) -> Option<MONITORINFOEXW> {
     let mut info: MONITORINFOEXW = unsafe { std::mem::zeroed() };
     info.monitorInfo.cbSize = size_of::<MONITORINFOEXW>() as u32;
     let as_base = &mut info as *mut MONITORINFOEXW as *mut MONITORINFO;
+    // SAFETY: the base struct is first in MONITORINFOEXW and cbSize gives the full writable size.
     let ok = unsafe { GetMonitorInfoW(monitor, as_base) };
     (ok != 0).then_some(info)
 }
@@ -252,6 +272,7 @@ pub fn monitor_info_ex(monitor: HMONITOR) -> Option<MONITORINFOEXW> {
 // 96 is 100% scaling.
 pub fn monitor_dpi(monitor: HMONITOR) -> Option<u32> {
     let (mut x, mut y) = (0, 0);
+    // SAFETY: x and y are separate writable DWORDs alive through the call.
     let ok = unsafe { GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut x, &mut y) } == 0;
     ok.then_some(x)
 }
@@ -260,13 +281,17 @@ pub fn monitor_dpi(monitor: HMONITOR) -> Option<u32> {
 // which includes having ended already.
 pub fn wait_for_exit(pid: u32) -> Option<u32> {
     let access = PROCESS_SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION;
+    // SAFETY: the arguments are scalar; on success the process handle belongs to this function.
     let process = unsafe { OpenProcess(access, 0, pid) };
     if process.is_null() {
         return None;
     }
     let mut code = 0;
+    // SAFETY: the process handle is valid until closed below; code is writable for the exit status.
     let ended = unsafe { WaitForSingleObject(process, INFINITE) } == WAIT_OBJECT_0
+        // SAFETY: process is still open and code is writable DWORD storage.
         && unsafe { GetExitCodeProcess(process, &mut code) } != 0;
+    // SAFETY: OpenProcess returned an owned handle that has not been closed.
     unsafe { CloseHandle(process) };
     ended.then_some(code)
 }

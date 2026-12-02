@@ -35,6 +35,7 @@ fn watch() {
         Context: std::ptr::null_mut(),
     }));
     let mut handle = std::ptr::null_mut();
+    // SAFETY: the GUID and callback descriptor outlive the registration, and handle is writable.
     let result = unsafe {
         PowerSettingRegisterNotification(
             &GUID_CONSOLE_DISPLAY_STATE,

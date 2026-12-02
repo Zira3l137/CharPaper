@@ -48,6 +48,7 @@ fn switched_off() -> io::Result<bool> {
     let mut data = [0u8; 64];
     let mut size = data.len() as u32;
     let (key, name) = (wide(APPROVED), wide(NAME));
+    // SAFETY: key and name are nul-terminated, and data is writable for the declared byte count.
     let status = unsafe {
         RegGetValueW(
             HKEY_CURRENT_USER,
@@ -69,6 +70,8 @@ fn switched_off() -> io::Result<bool> {
 // Asked twice: first for the size, then for the text.
 fn read_string(key: &str, name: &str) -> io::Result<Option<String>> {
     let (key, name) = (wide(key), wide(name));
+    // SAFETY: both callers pass null for the size query or a writable buffer at least size bytes long.
+    // The key and value names are owned, nul-terminated UTF-16 strings.
     let query = |data: *mut c_void, size: &mut u32| unsafe {
         let null = std::ptr::null_mut();
         RegGetValueW(
@@ -99,6 +102,7 @@ fn read_string(key: &str, name: &str) -> io::Result<Option<String>> {
 fn write_string(key: &str, name: &str, value: &str) -> io::Result<()> {
     let (key, name, value) = (wide(key), wide(name), wide(value));
     let bytes = (value.len() * size_of::<u16>()) as u32;
+    // SAFETY: key, name and value are nul-terminated, and bytes describes the value buffer.
     let status = unsafe {
         RegSetKeyValueW(
             HKEY_CURRENT_USER,
@@ -118,6 +122,7 @@ fn write_string(key: &str, name: &str, value: &str) -> io::Result<()> {
 // Nothing to delete is no failure.
 fn delete(key: &str, name: &str) -> io::Result<()> {
     let (key, name) = (wide(key), wide(name));
+    // SAFETY: the predefined key handle and nul-terminated key and value names live through the call.
     match unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, key.as_ptr(), name.as_ptr()) } {
         ERROR_SUCCESS | ERROR_FILE_NOT_FOUND => Ok(()),
         code => Err(os_error(code)),

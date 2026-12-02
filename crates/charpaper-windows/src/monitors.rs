@@ -83,14 +83,13 @@ fn active_paths() -> Option<Vec<DISPLAYCONFIG_PATH_INFO>> {
     for _ in 0..3 {
         let (mut path_count, mut mode_count) = (0u32, 0u32);
         let flags = QDC_ONLY_ACTIVE_PATHS;
+        // SAFETY: the counts are writable DWORDs and flags selects the active paths.
         if unsafe { GetDisplayConfigBufferSizes(flags, &mut path_count, &mut mode_count) } != 0 {
             return None;
         }
-        // SAFETY: all zeroes is a valid value of both, which hold only numbers and unions of them.
-        let mut paths: Vec<DISPLAYCONFIG_PATH_INFO> =
-            vec![unsafe { std::mem::zeroed() }; path_count as usize];
-        let mut modes: Vec<DISPLAYCONFIG_MODE_INFO> =
-            vec![unsafe { std::mem::zeroed() }; mode_count as usize];
+        let mut paths = vec![DISPLAYCONFIG_PATH_INFO::default(); path_count as usize];
+        let mut modes = vec![DISPLAYCONFIG_MODE_INFO::default(); mode_count as usize];
+        // SAFETY: the counts match the arrays' writable lengths; this query does not use the topology output.
         let result = unsafe {
             QueryDisplayConfig(
                 flags,
