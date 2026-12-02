@@ -2048,7 +2048,6 @@ name = "charpaper-windows"
 version = "0.9.5"
 dependencies = [
  "charpaper-wallpaper",
- "clap",
  "raw-window-handle",
  "tracing",
  "windows",

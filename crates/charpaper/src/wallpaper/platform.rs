@@ -6,12 +6,12 @@ use charpaper_wallpaper::WallpaperBackend;
 // The only place the app picks an operating system. Supporting another one means a new
 // backend crate, a target dependency in Cargo.toml, and one more set of items here.
 
-// The backend's own command-line flags, for finding out why attaching fails on some machine.
+// Options passed to the selected wallpaper backend.
 #[cfg(windows)]
 pub type BackendOptions = charpaper_windows::Options;
 
 #[cfg(not(windows))]
-#[derive(clap::Args, Clone, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct BackendOptions {}
 
 #[cfg(windows)]

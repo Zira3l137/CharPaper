@@ -62,9 +62,9 @@ pub struct Cli {
     #[arg(long)]
     pub windowed: bool,
 
-    #[cfg(feature = "diagnostics")]
+    #[cfg(all(windows, feature = "diagnostics"))]
     #[command(flatten)]
-    pub backend: BackendOptions,
+    backend: WindowsArgs,
 
     /// Check for a newer release as if this were the given version, such as
     /// `0.5.0`, even in a debug build. For testing updates against a release
@@ -113,14 +113,27 @@ pub struct Cli {
 }
 
 impl Cli {
-    #[cfg(feature = "diagnostics")]
     pub fn backend(&self) -> BackendOptions {
-        self.backend.clone()
-    }
-
-    #[cfg(not(feature = "diagnostics"))]
-    pub fn backend(&self) -> BackendOptions {
-        BackendOptions::default()
+        #[cfg(all(windows, feature = "diagnostics"))]
+        {
+            let flags = &self.backend;
+            use charpaper_windows::AttachStrategy;
+            BackendOptions {
+                strategy: match flags.strategy {
+                    StrategyArg::Auto => AttachStrategy::Auto,
+                    StrategyArg::ClassicWorkerW => AttachStrategy::ClassicWorkerW,
+                    StrategyArg::RaisedDesktopChild => AttachStrategy::RaisedDesktopChild,
+                    StrategyArg::ProgmanDirect => AttachStrategy::ProgmanDirect,
+                },
+                not_layered: flags.not_layered,
+                no_spawn_workerw: flags.no_spawn_workerw,
+                tree: flags.tree,
+            }
+        }
+        #[cfg(not(all(windows, feature = "diagnostics")))]
+        {
+            BackendOptions::default()
+        }
     }
 
     #[cfg(feature = "diagnostics")]
@@ -142,4 +155,43 @@ impl Cli {
     pub fn crash_after(&self) -> Option<Duration> {
         None
     }
+}
+
+#[cfg(all(windows, feature = "diagnostics"))]
+#[derive(clap::Args, Debug)]
+struct WindowsArgs {
+    /// How to attach to the desktop.
+    #[arg(long, value_enum, default_value = "auto")]
+    strategy: StrategyArg,
+
+    /// Leave out the WS_EX_LAYERED style the raised desktop of newer Windows 11 asks for.
+    ///
+    /// Try this first if the log reports a successful attach but nothing renders.
+    #[arg(long)]
+    not_layered: bool,
+
+    /// Do not send the undocumented 0x052C message asking Explorer to create
+    /// the background WorkerW.
+    #[arg(long)]
+    no_spawn_workerw: bool,
+
+    /// Log the desktop's window tree at startup.
+    #[arg(long)]
+    tree: bool,
+}
+
+#[cfg(all(windows, feature = "diagnostics"))]
+#[derive(clap::ValueEnum, Clone, Copy, Debug)]
+enum StrategyArg {
+    /// Pick the right one for this machine.
+    Auto,
+    /// Windows 10 and older Windows 11: inside the top-level WorkerW behind the icons.
+    #[value(name = "classic")]
+    ClassicWorkerW,
+    /// Newer Windows 11: a layered child of Progman, below the icons.
+    #[value(name = "raised")]
+    RaisedDesktopChild,
+    /// Last resort: straight into Progman. Draws over the icons.
+    #[value(name = "progman")]
+    ProgmanDirect,
 }
