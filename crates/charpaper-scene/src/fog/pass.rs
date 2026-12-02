@@ -34,7 +34,6 @@ use bevy::color::ColorToComponents;
 use bevy::core_pipeline::FullscreenShader;
 use bevy::core_pipeline::core_3d::prepare_core_3d_depth_textures;
 use bevy::core_pipeline::schedule::Core3d;
-use bevy::core_pipeline::schedule::Core3dSystems;
 use bevy::ecs::query::QueryItem;
 use bevy::light::FogVolume;
 use bevy::math::Affine3A;
@@ -77,6 +76,7 @@ use charpaper_suite::NOISE_CURVE_POINTS;
 use charpaper_suite::NoiseMedium;
 
 use super::noise;
+use crate::post::PostPass;
 
 pub(crate) struct FogPassPlugin;
 
@@ -107,19 +107,9 @@ impl Plugin for FogPassPlugin {
                         .before(prepare_core_3d_depth_textures),
                 ),
             )
-            .add_systems(
-                Core3d,
-                draw_fog
-                    .in_set(FogPass)
-                    .after(Core3dSystems::MainPass)
-                    .before(Core3dSystems::EarlyPostProcess),
-            );
+            .add_systems(Core3d, draw_fog.in_set(PostPass::Fog));
     }
 }
-
-// Where the fog is drawn over the scene, for passes that must come before or after it.
-#[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
-pub(crate) struct FogPass;
 
 // On a scene camera while it draws fog.
 #[derive(Component, Clone, Copy, Debug, PartialEq)]

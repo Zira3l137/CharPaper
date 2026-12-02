@@ -8,7 +8,6 @@ use bevy::asset::load_embedded_asset;
 use bevy::core_pipeline::FullscreenShader;
 use bevy::core_pipeline::prepass::ViewPrepassTextures;
 use bevy::core_pipeline::schedule::Core3d;
-use bevy::core_pipeline::schedule::Core3dSystems;
 use bevy::prelude::*;
 use bevy::render::GpuResourceAppExt;
 use bevy::render::Render;
@@ -32,7 +31,7 @@ use bevy::render::view::ViewTarget;
 use bevy::shader::Shader;
 
 use super::SceneStrokes;
-use crate::fog::FogPass;
+use crate::post::PostPass;
 
 pub(super) struct StrokesPassPlugin;
 
@@ -50,13 +49,7 @@ impl Plugin for StrokesPassPlugin {
             .init_gpu_resource::<SpecializedRenderPipelines<StrokesPipeline>>()
             .add_systems(RenderStartup, init_strokes_pipeline)
             .add_systems(Render, prepare_strokes.in_set(RenderSystems::Prepare))
-            .add_systems(
-                Core3d,
-                draw_strokes
-                    .after(Core3dSystems::MainPass)
-                    .before(FogPass)
-                    .before(Core3dSystems::EarlyPostProcess),
-            );
+            .add_systems(Core3d, draw_strokes.in_set(PostPass::BeforeFog));
     }
 }
 

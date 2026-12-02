@@ -17,7 +17,6 @@ use bevy::asset::load_embedded_asset;
 use bevy::core_pipeline::FullscreenShader;
 use bevy::core_pipeline::prepass::ViewPrepassTextures;
 use bevy::core_pipeline::schedule::Core3d;
-use bevy::core_pipeline::schedule::Core3dSystems;
 use bevy::prelude::*;
 use bevy::render::GpuResourceAppExt;
 use bevy::render::Render;
@@ -53,7 +52,7 @@ use bevy::shader::Shader;
 use bevy::shader::ShaderDefVal;
 
 use super::SceneAmbientOcclusion;
-use crate::fog::FogPass;
+use crate::post::PostPass;
 
 const HILBERT_WIDTH: u16 = 64;
 const DEPTH_MIPS: u32 = 5;
@@ -81,13 +80,7 @@ impl Plugin for AmbientOcclusionPassPlugin {
                     prepare_bind_groups.in_set(RenderSystems::PrepareBindGroups),
                 ),
             )
-            .add_systems(
-                Core3d,
-                draw_ambient_occlusion
-                    .after(Core3dSystems::MainPass)
-                    .before(FogPass)
-                    .before(Core3dSystems::EarlyPostProcess),
-            );
+            .add_systems(Core3d, draw_ambient_occlusion.in_set(PostPass::BeforeFog));
     }
 }
 

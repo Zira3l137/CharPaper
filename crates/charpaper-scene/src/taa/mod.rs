@@ -20,7 +20,6 @@ use bevy::core_pipeline::prepass::DepthPrepass;
 use bevy::core_pipeline::prepass::MotionVectorPrepass;
 use bevy::core_pipeline::prepass::ViewPrepassTextures;
 use bevy::core_pipeline::schedule::Core3d;
-use bevy::core_pipeline::schedule::Core3dSystems;
 use bevy::diagnostic::FrameCount;
 use bevy::prelude::*;
 use bevy::render::ExtractSchedule;
@@ -50,6 +49,8 @@ use bevy::render::view::ViewTarget;
 use bevy::shader::Shader;
 use bevy::shader::ShaderDefVal;
 
+use crate::post::PostPass;
+
 // How many places the jitter goes through.
 const JITTER_PLACES: u32 = 16;
 
@@ -74,13 +75,7 @@ impl Plugin for TaaPlugin {
                     prepare_history.in_set(RenderSystems::PrepareResources),
                 ),
             )
-            // Where Bevy's would run, after it, which does nothing for these cameras.
-            .add_systems(
-                Core3d,
-                draw_taa
-                    .in_set(Core3dSystems::EarlyPostProcess)
-                    .after(bevy::anti_alias::taa::temporal_anti_alias),
-            );
+            .add_systems(Core3d, draw_taa.in_set(PostPass::TemporalAntiAlias));
     }
 }
 

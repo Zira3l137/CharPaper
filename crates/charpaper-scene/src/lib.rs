@@ -21,6 +21,7 @@ mod lut;
 mod materials;
 mod mirror;
 mod pack_source;
+mod post;
 mod props;
 mod render;
 mod schedule;
@@ -93,6 +94,7 @@ pub struct ScenePlugin {
 impl Plugin for ScenePlugin {
     fn build(&self, app: &mut App) {
         schedule::configure(app);
+        post::configure_pass_order(app);
         // The app inserts what state.toml holds before adding this plugin.
         app.insert_resource(self.config.clone())
             .init_resource::<RenderSettings>()
