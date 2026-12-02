@@ -144,6 +144,10 @@ fn look(worker: &Worker, check: &mut UpdateCheck) {
     };
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "Bevy injects the resources that receive worker results and handle install or restart"
+)]
 fn receive(
     worker: Res<Worker>,
     installer: Res<Installer>,
@@ -211,6 +215,10 @@ fn receive(
     }
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "Bevy injects the input queue and resources for applying update actions"
+)]
 fn act(
     mut actions: MessageReader<UpdateAction>,
     worker: Res<Worker>,

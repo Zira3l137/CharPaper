@@ -353,6 +353,10 @@ impl SceneCounts<'_, '_> {
     }
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "Bevy injects the independent sources used by the monitor snapshot"
+)]
 fn publish(
     on: Res<Monitoring>,
     time: Res<Time<Real>>,

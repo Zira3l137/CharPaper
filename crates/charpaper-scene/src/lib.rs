@@ -3,6 +3,12 @@
 //! Each stage owns its live picks and can be shown on several screens. The panel reads and edits
 //! the focused stage through [`Focused`] and [`FocusedMut`].
 
+#![allow(
+    clippy::too_many_arguments,
+    clippy::type_complexity,
+    reason = "Bevy systems and render passes declare their dependencies and component filters in their signatures"
+)]
+
 mod actor;
 mod animated;
 mod assets;

@@ -45,6 +45,10 @@ impl Plugin for ActivityPlugin {
 
 // A covered monitor's screen rests on its own; only when every one is covered does the whole
 // app pause.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "Bevy injects the desktop backend, frame timing and pause state"
+)]
 fn poll_activity(
     _main_thread: NonSendMarker,
     mut commands: Commands,

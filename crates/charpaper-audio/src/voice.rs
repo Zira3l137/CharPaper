@@ -29,6 +29,10 @@ pub(crate) struct Voice {
 }
 
 // Waits while there is no device, so a sound asked for meanwhile starts once one is back.
+#[expect(
+    clippy::type_complexity,
+    reason = "the voice queue query excludes sounds already playing or fading out"
+)]
 pub(crate) fn start_sounds(
     mut commands: Commands,
     output: Res<Output>,

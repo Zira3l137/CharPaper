@@ -109,6 +109,10 @@ fn assign_windows(
 
 // Tells the scene which monitor each screen is on and which stage it shows, and where the
 // screen is, for span mode.
+#[expect(
+    clippy::type_complexity,
+    reason = "the screen query lists the optional metadata it updates"
+)]
 fn describe_screens(
     mut commands: Commands,
     settings: Res<ScreenSettings>,

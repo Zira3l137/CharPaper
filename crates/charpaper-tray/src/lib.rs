@@ -61,10 +61,11 @@ pub enum TrayAction {
     Quit,
 }
 
+#[cfg(any(windows, test))]
 const SHOW: &str = "show:";
 
 // A menu item's id says what it does, so a click is answered without looking anything up.
-#[cfg_attr(not(windows), allow(dead_code))]
+#[cfg(any(windows, test))]
 impl TrayAction {
     fn id(&self) -> String {
         match self {
@@ -92,7 +93,7 @@ impl TrayAction {
 }
 
 // An `&` in menu text marks the next letter as the item's shortcut, so a name's own is doubled.
-#[cfg_attr(not(windows), allow(dead_code))]
+#[cfg(any(windows, test))]
 fn menu_text(text: &str) -> String {
     text.replace('&', "&&")
 }

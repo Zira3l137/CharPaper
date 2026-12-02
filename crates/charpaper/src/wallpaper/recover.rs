@@ -39,6 +39,10 @@ struct Watch {
     quitting: bool,
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "Bevy injects the windows, watchdog state and restart resources"
+)]
 fn recover(
     _main_thread: NonSendMarker,
     time: Res<Time<Real>>,

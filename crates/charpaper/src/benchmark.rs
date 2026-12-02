@@ -121,6 +121,10 @@ struct Shown<'w, 's> {
     clips: Focused<'w, 's, CharacterClips>,
     state: Focused<'w, 's, CharacterState>,
     fog: Query<'w, 's, (), With<FogVolume>>,
+    #[expect(
+        clippy::type_complexity,
+        reason = "the benchmark query lists the three light types it counts"
+    )]
     lights: Query<'w, 's, (), Or<(With<DirectionalLight>, With<PointLight>, With<SpotLight>)>>,
     window: Query<'w, 's, &'static Window, With<PrimaryWindow>>,
     adapter: Option<Res<'w, RenderAdapterInfo>>,

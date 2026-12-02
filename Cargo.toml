@@ -9,11 +9,8 @@ rust-version = "1.95"
 license = "MIT OR Apache-2.0"
 publish = false
 
-[workspace.lints.clippy]
-# A Bevy system takes what it uses as parameters, and a query spells out the data it reads, so
-# both fire on ordinary systems.
-too_many_arguments = "allow"
-type_complexity = "allow"
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
 
 [workspace.dependencies]
 # Only what the app uses. tonemapping_luts is required: Camera3d's default tonemapper

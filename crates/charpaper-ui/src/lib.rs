@@ -3,6 +3,12 @@
 //! Tabs lay out their controls in `tabs/`. The row systems handle rendering, refresh and
 //! input for those controls.
 
+#![allow(
+    clippy::too_many_arguments,
+    clippy::type_complexity,
+    reason = "Bevy panel systems declare their observed resources and component filters in their signatures"
+)]
+
 mod fonts;
 mod held;
 mod icons;

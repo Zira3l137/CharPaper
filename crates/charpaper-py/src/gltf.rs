@@ -32,6 +32,10 @@ pub(super) struct BonesArg {
 /// Python's lock while it works.
 #[pyfunction]
 #[pyo3(signature = (path, name, samples, step_seconds, optimize, bones = None, objects = Vec::new(), channels = HashMap::new()))]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the Python write_clip signature is shared with existing exporters"
+)]
 pub(super) fn write_clip(
     py: Python<'_>,
     path: PathBuf,

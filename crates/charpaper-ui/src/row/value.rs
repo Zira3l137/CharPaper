@@ -30,8 +30,7 @@ impl Step {
     }
 }
 
-// max and min rather than clamp: they turn a NaN, say from the log of a zero, into 0.
-#[allow(clippy::manual_clamp)]
+#[expect(clippy::manual_clamp, reason = "max and min map NaN to an empty fill")]
 pub(super) fn fraction(value: f32, min: f32, max: f32) -> f32 {
     if max > min { ((value - min) / (max - min)).max(0.0).min(1.0) } else { 0.0 }
 }

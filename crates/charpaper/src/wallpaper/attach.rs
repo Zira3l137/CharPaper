@@ -53,6 +53,10 @@ impl Plugin for AttachPlugin {
 // Retried every few frames: a window's handle doesn't exist on its first frame, and Explorer
 // may still be starting up right after login. NonSendMarker keeps a system on the main thread,
 // which owns the windows.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "Bevy injects the window access, backend and input forwarding state"
+)]
 fn attach_windows(
     _main_thread: NonSendMarker,
     mut commands: Commands,
