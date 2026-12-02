@@ -20,10 +20,10 @@ use windows::Win32::Media::Audio::eRender;
 use windows::Win32::System::Com::CLSCTX_ALL;
 use windows::Win32::System::Com::COINIT_MULTITHREADED;
 use windows::Win32::System::Com::CoCreateInstance;
-use windows::Win32::System::Com::CoInitializeEx;
-use windows::Win32::System::Com::CoUninitialize;
 use windows::core::Interface;
 use windows::core::Result;
+
+use crate::sys::ComApartment;
 
 const POLL: Duration = Duration::from_millis(500);
 // A peak below this is silence: about -60 dB. A browser tab or a game in the background often
@@ -63,16 +63,14 @@ impl Drop for OtherSound {
 }
 
 fn listen(heard: &AtomicBool, stop: &AtomicBool) {
-    // Every COM object made here must be gone before CoUninitialize, so they live in `poll`.
-    // SAFETY: the reserved pointer is null and this worker uses the multithreaded apartment.
-    let ready = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
-    if let Err(err) = ready.ok() {
-        warn!("cannot watch other apps' sound: {err}");
-        return;
-    }
+    let _apartment = match ComApartment::initialize(COINIT_MULTITHREADED) {
+        Ok(apartment) => apartment,
+        Err(err) => {
+            warn!("cannot watch other apps' sound: {err}");
+            return;
+        }
+    };
     poll(heard, stop);
-    // SAFETY: poll has dropped its interfaces, and initialization succeeded on this thread.
-    unsafe { CoUninitialize() };
 }
 
 fn poll(heard: &AtomicBool, stop: &AtomicBool) {

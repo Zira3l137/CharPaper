@@ -1,5 +1,6 @@
 // Compiles to nothing on other systems, so the workspace still builds there.
 #![cfg(windows)]
+#![warn(clippy::undocumented_unsafe_blocks)]
 
 mod activity;
 mod backend;

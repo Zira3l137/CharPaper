@@ -2,13 +2,12 @@ use std::ptr;
 use std::thread;
 
 use tracing::warn;
-use windows_sys::Win32::System::Com::COINIT_APARTMENTTHREADED;
-use windows_sys::Win32::System::Com::COINIT_DISABLE_OLE1DDE;
-use windows_sys::Win32::System::Com::CoInitializeEx;
-use windows_sys::Win32::System::Com::CoUninitialize;
+use windows::Win32::System::Com::COINIT_APARTMENTTHREADED;
+use windows::Win32::System::Com::COINIT_DISABLE_OLE1DDE;
 use windows_sys::Win32::UI::Shell::ShellExecuteW;
 use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
+use crate::sys::ComApartment;
 use crate::sys::wide;
 
 // Opens a web address in the default browser or a folder in File Explorer, as double-clicking
@@ -19,9 +18,8 @@ pub fn open(target: &str) {
     let (verb, file) = (wide("open"), wide(target));
     let owned = target.to_owned();
     let spawned = thread::Builder::new().name("open".into()).spawn(move || {
-        let flags = (COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) as u32;
-        // SAFETY: the reserved pointer is null and the flags select this thread's STA.
-        let com = unsafe { CoInitializeEx(ptr::null(), flags) } >= 0;
+        let mode = COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE;
+        let _apartment = ComApartment::initialize(mode).ok();
         // SAFETY: verb and file are owned, nul-terminated UTF-16 strings that live through the call.
         let result = unsafe {
             ShellExecuteW(
@@ -37,10 +35,6 @@ pub fn open(target: &str) {
         // error code from before Win32 had GetLastError.
         if result as isize <= 32 {
             warn!("cannot open {owned}: error {}", result as isize);
-        }
-        if com {
-            // SAFETY: this thread matched a successful initialization and holds no COM objects.
-            unsafe { CoUninitialize() };
         }
     });
     if let Err(err) = spawned {

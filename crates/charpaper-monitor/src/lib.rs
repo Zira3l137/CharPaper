@@ -1,3 +1,5 @@
+#![warn(clippy::undocumented_unsafe_blocks)]
+
 // Measures what the app spends its time on: frame rate, CPU time on the main and render
 // threads, the process's CPU and memory use, and GPU time for each stage of drawing a frame.
 // Nothing is measured while it is switched off, so it costs nothing then.

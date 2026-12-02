@@ -1,10 +1,14 @@
+mod com;
+
 use std::ffi::OsStr;
 use std::ffi::OsString;
 use std::fmt;
 use std::os::windows::ffi::OsStrExt;
 use std::os::windows::ffi::OsStringExt;
+use std::os::windows::io::AsRawHandle;
+use std::os::windows::io::FromRawHandle;
+use std::os::windows::io::OwnedHandle;
 
-use windows_sys::Win32::Foundation::CloseHandle;
 use windows_sys::Win32::Foundation::GetLastError;
 use windows_sys::Win32::Foundation::HWND;
 use windows_sys::Win32::Foundation::LPARAM;
@@ -46,6 +50,8 @@ use windows_sys::Win32::UI::WindowsAndMessaging::SetWindowLongPtrW;
 use windows_sys::Win32::UI::WindowsAndMessaging::WINDOW_LONG_PTR_INDEX;
 use windows_sys::Win32::UI::WindowsAndMessaging::WindowFromPoint;
 use windows_sys::core::BOOL;
+
+pub(crate) use com::ComApartment;
 
 // Safe wrappers for the Win32 calls several modules make. A call only one module makes is
 // imported from windows-sys there.
@@ -263,7 +269,7 @@ pub fn monitor_info_ex(monitor: HMONITOR) -> Option<MONITORINFOEXW> {
     // SAFETY: all zeroes is a valid MONITORINFOEXW, which holds only numbers.
     let mut info: MONITORINFOEXW = unsafe { std::mem::zeroed() };
     info.monitorInfo.cbSize = size_of::<MONITORINFOEXW>() as u32;
-    let as_base = &mut info as *mut MONITORINFOEXW as *mut MONITORINFO;
+    let as_base = (&raw mut info).cast::<MONITORINFO>();
     // SAFETY: the base struct is first in MONITORINFOEXW and cbSize gives the full writable size.
     let ok = unsafe { GetMonitorInfoW(monitor, as_base) };
     (ok != 0).then_some(info)
@@ -286,12 +292,14 @@ pub fn wait_for_exit(pid: u32) -> Option<u32> {
     if process.is_null() {
         return None;
     }
+    // SAFETY: a non-null result of OpenProcess is an owned handle that must be closed once.
+    let process = unsafe { OwnedHandle::from_raw_handle(process) };
+    // SAFETY: the handle remains open while we wait; OpenProcess requested SYNCHRONIZE.
+    if unsafe { WaitForSingleObject(process.as_raw_handle(), INFINITE) } != WAIT_OBJECT_0 {
+        return None;
+    }
     let mut code = 0;
-    // SAFETY: the process handle is valid until closed below; code is writable for the exit status.
-    let ended = unsafe { WaitForSingleObject(process, INFINITE) } == WAIT_OBJECT_0
-        // SAFETY: process is still open and code is writable DWORD storage.
-        && unsafe { GetExitCodeProcess(process, &mut code) } != 0;
-    // SAFETY: OpenProcess returned an owned handle that has not been closed.
-    unsafe { CloseHandle(process) };
-    ended.then_some(code)
+    // SAFETY: the handle is still open, and code is writable DWORD storage.
+    let read = unsafe { GetExitCodeProcess(process.as_raw_handle(), &mut code) };
+    (read != 0).then_some(code)
 }

@@ -1,3 +1,5 @@
+#![warn(clippy::undocumented_unsafe_blocks)]
+
 // The icon in the notification area, with its menu: a way to the app while windows cover the
 // desktop and its panel. The tray runs on a thread of its own. The app hands it what the menu
 // shows as a TrayMenu, and takes back what was picked as TrayActions.
