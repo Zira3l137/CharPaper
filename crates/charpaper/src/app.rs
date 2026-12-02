@@ -18,6 +18,7 @@ use charpaper_settings::DisplayMode;
 use charpaper_settings::GraphicsCard;
 use charpaper_settings::STATE_FILE;
 use charpaper_ui::SettingsPanelPlugin;
+use charpaper_update::CHARACTERS_DIR;
 use charpaper_update::Version;
 
 use crate::benchmark;
@@ -38,7 +39,6 @@ use crate::update::Installer;
 use crate::update::UpdatePlugin;
 use crate::wallpaper::WallpaperPlugin;
 
-const CHARACTERS_DIR: &str = "characters";
 const LOCALES_DIR: &str = "locales";
 // The size of the window when it isn't attached, as with --windowed. Attached, it covers its
 // monitor.

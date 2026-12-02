@@ -11,7 +11,8 @@ use crate::panel::new_panel;
 use crate::section::Content;
 use crate::section::Section;
 use crate::theme::*;
-use crate::widgets::*;
+use crate::widgets::BaseBackground;
+use crate::widgets::translated;
 
 // The presets as cards rather than a row: a name, what it's for, and bars for how far it goes,
 // with Custom across the bottom. The open one is outlined by the accent.

@@ -107,7 +107,7 @@ impl Plugin for StagePlugin {
     }
 }
 
-// Bevy can sort lights into each camera's clusters on the GPU or the CPU, and picks the GPU
+// BEVY 0.19: the renderer can sort lights into each camera's clusters on the GPU or the CPU, and picks the GPU
 // where it can. In Bevy 0.19 only the CPU's way checks render layers: on the GPU, every
 // stage's lamps would light, and shadow, every other stage. CharPaper's scenes have a handful
 // of lights, which the CPU sorts in no time.

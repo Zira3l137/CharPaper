@@ -18,7 +18,12 @@ use crate::panel::new_panel;
 use crate::section::Content;
 use crate::section::Section;
 use crate::theme::*;
-use crate::widgets::*;
+use crate::widgets::BaseBackground;
+use crate::widgets::ChipTick;
+use crate::widgets::chip;
+use crate::widgets::display;
+use crate::widgets::label;
+use crate::widgets::paint_chip;
 
 // The outfit section of the Character tab: a tile per skin of the suite, and a chip for each of
 // the worn skin's objects to put on and take off. Lists the suite gives rather than rows, so this keeps them up.

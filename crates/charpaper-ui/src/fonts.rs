@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 use bevy::text::FontCx;
 
-// The panel's text uses the system's fonts, which the font library maps from their files and
+// BEVY 0.19: the panel's text uses the system's fonts, which the font library maps from their files and
 // Bevy forgets two frames after their last use (Bevy 0.19.1, `trim_source_cache`). The next
 // text laid out with one maps the file again, and Bevy, which tells fonts apart by that
 // mapping, takes it for a new font: it draws every glyph again into new 1 MB atlas images and

@@ -22,13 +22,26 @@ use crate::locale::Locale;
 use crate::locale::Tr;
 use crate::panel::Hint;
 use crate::panel::new_panel;
+use crate::row::Change;
+use crate::row::FocusedWorld;
+use crate::row::Scale;
+use crate::row::Setting;
+use crate::row::Shown;
+use crate::row::Step;
+use crate::row::choice;
+use crate::row::flip;
 use crate::row::percent;
-use crate::row::*;
+use crate::row::pick;
+use crate::row::stepped;
+use crate::row::switch;
 use crate::section::Content;
 use crate::section::Section;
 use crate::section::section;
 use crate::theme::*;
-use crate::widgets::*;
+use crate::widgets::ButtonBuilder;
+use crate::widgets::display;
+use crate::widgets::label;
+use crate::widgets::translated;
 
 const VOLUME: Scale = Scale { step: 0.05, min: 0.0, max: 1.0, per_unit: 100.0 };
 

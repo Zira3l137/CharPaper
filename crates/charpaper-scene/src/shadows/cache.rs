@@ -18,7 +18,7 @@
 // - it is among the few that went longest without being drawn, so a change none of this
 //   catches is never stuck for more than about a second.
 //
-// It relies on how Bevy 0.19.1 makes these views and textures (prepare_lights in
+// BEVY 0.19: this relies on how Bevy 0.19.1 makes the views and textures (prepare_lights in
 // bevy_pbr/src/render/light.rs); check it again on every Bevy upgrade.
 
 use std::collections::HashMap;

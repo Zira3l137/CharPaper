@@ -39,7 +39,6 @@ impl Plugin for ActivityPlugin {
         app.init_resource::<Paused>()
             .init_resource::<PausedByUser>()
             .init_resource::<OthersPlaying>()
-            .init_resource::<Hearing>()
             .add_systems(Update, (poll_activity, poll_others).in_set(ReadActivity));
     }
 }

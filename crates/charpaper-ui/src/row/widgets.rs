@@ -6,7 +6,12 @@ use crate::icons::Icon;
 use crate::icons::icon;
 use crate::locale::Tr;
 use crate::theme::*;
-use crate::widgets::*;
+use crate::widgets::BaseBackground;
+use crate::widgets::ButtonBuilder;
+use crate::widgets::display;
+use crate::widgets::label;
+use crate::widgets::switch_track;
+use crate::widgets::translated;
 
 const CHEVRON_SIZE: FontSize = FontSize::Px(14.0);
 const THUMB: f32 = 14.0;

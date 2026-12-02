@@ -12,7 +12,10 @@ use crate::panel::new_panel;
 use crate::row::DrawRows;
 use crate::row::rows_need_refresh;
 use crate::theme::*;
-use crate::widgets::*;
+use crate::widgets::BaseBackground;
+use crate::widgets::display;
+use crate::widgets::label;
+use crate::widgets::translated;
 
 // The titled groups of rows on each page, which fold away under their title. A section shows
 // only while something in it does, so one whose rows all have nothing to do for the suite on

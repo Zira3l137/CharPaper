@@ -1,6 +1,6 @@
-// Draws the fog. This takes over from Bevy's own volumetric fog pass, which it follows closely
-// (Bevy 0.19.1, bevy_pbr/src/volumetric_fog), so that CharPaper decides how the fog is drawn:
-// only the fog boxes on a camera's own stage, and timed by the performance monitor like the
+// BEVY 0.19: this fog pass follows bevy_pbr/src/volumetric_fog from 0.19.1. It lets
+// CharPaper decide how the fog is drawn.
+// It renders only the fog boxes on a camera's own stage, and timed by the performance monitor like the
 // other stages. Bevy still sends the lights' fog flags and shadow maps to the GPU; this pass
 // reads them the way Bevy's does, and the view's diffuse environment map for the sky's light,
 // which Bevy's leaves out.

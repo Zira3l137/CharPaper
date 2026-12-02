@@ -18,7 +18,9 @@ use crate::locale::Tr;
 use crate::panel::new_panel;
 use crate::section::Content;
 use crate::theme::Fill;
-use crate::widgets::*;
+use crate::widgets::SwitchKnob;
+use crate::widgets::display;
+use crate::widgets::paint_switch;
 
 pub(crate) use refresh::rows_need_refresh;
 use value::fraction;

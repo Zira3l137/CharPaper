@@ -10,8 +10,8 @@ use bevy::prelude::*;
 use crate::dither::DitheredMaterial;
 use crate::mirror::MirrorMaterial;
 
-// Works around a bug in Bevy 0.19.1, still there in 0.20.0, that leaves a mesh's shape keys
-// frozen from the moment it comes into view until something about the mesh changes.
+// BEVY 0.19: a mesh's shape keys can freeze when it comes into view. This also happens
+// in 0.20.0.
 //
 // The render world finds a mesh's shape key weights on the GPU through a slot it gives the
 // mesh in prepare_morph_descriptors (bevy_pbr/src/render/morph.rs), and only gives one to a
@@ -67,7 +67,7 @@ fn rewrite_shape_keyed(
             continue;
         }
 
-        // The first pipeline lacks HAS_PREVIOUS_MORPH. Refresh it once Bevy can extract
+        // BEVY 0.19: the first pipeline lacks HAS_PREVIOUS_MORPH. Refresh it once Bevy can extract
         // both frames' weights. Changing the bounds doesn't invalidate this pipeline.
         let previous = history.previous.get(&entity).copied();
         if previous == Some(false) {

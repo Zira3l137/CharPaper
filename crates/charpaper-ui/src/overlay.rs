@@ -17,7 +17,8 @@ use i18n_embed_fl::fl;
 
 use crate::locale::Locale;
 use crate::theme::*;
-use crate::widgets::*;
+use crate::widgets::display;
+use crate::widgets::label;
 
 // The performance monitor's readings on every screen, switched on from the Render tab.
 // Measuring starts and stops with it. Dragged, it moves on every screen; right-clicked, it

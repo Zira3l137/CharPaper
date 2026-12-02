@@ -50,7 +50,6 @@ pub use character::Expressions;
 pub use character::SkinObjects;
 use charpaper_settings::RenderSettings;
 use charpaper_settings::StageSeeds;
-pub use charpaper_suite::ResolvedLook as Resolved;
 pub use config::SceneConfig;
 pub use gaze::CursorAt;
 pub use gaze::CursorPosition;

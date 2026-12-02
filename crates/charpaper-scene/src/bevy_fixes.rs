@@ -21,7 +21,7 @@ impl Plugin for BevyFixesPlugin {
     }
 }
 
-// Bevy 0.19 gives a camera with motion vectors a pipeline that writes them behind the scene,
+// BEVY 0.19: a camera with motion vectors gets a pipeline that writes them behind the scene,
 // but never takes it back once the camera stops having them, as when TAA is turned off. The
 // prepass then runs that pipeline in a pass with no motion vector texture, which wgpu rejects
 // and the app quits. Bevy 0.20 does this itself (cleanup_background_motion_vectors).

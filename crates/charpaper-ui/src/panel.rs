@@ -19,7 +19,12 @@ use crate::locale::Tr;
 use crate::row::Row;
 use crate::tabs;
 use crate::theme::*;
-use crate::widgets::*;
+use crate::widgets::BaseBackground;
+use crate::widgets::ButtonBuilder;
+use crate::widgets::HoverFeedback;
+use crate::widgets::display;
+use crate::widgets::label;
+use crate::widgets::translated;
 
 // The frame around the tabs: the button that brings the panel back, the header, the tab
 // bar and the footer. Every screen has a panel of its own. They all show and change the same

@@ -29,9 +29,9 @@ pub const REPOSITORY: &str = "Zira3l137/CharPaper";
 // Everything an update keeps between steps, next to the executable: the download, the
 // unpacked release, and what it replaced. Removed by tidy on the next start.
 const WORK_DIR: &str = ".update";
-// The release's own copy is only added to, so a suite shipped with the app never replaces
-// one the user has.
-const CHARACTERS_DIR: &str = "characters";
+/// Directory beside the executable where suites are installed and discovered.
+/// Updates add missing suites here while preserving existing ones.
+pub const CHARACTERS_DIR: &str = "characters";
 
 struct Platform {
     os: &'static str,
