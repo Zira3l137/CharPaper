@@ -98,6 +98,16 @@ mod tests {
     }
 
     #[test]
+    fn snapped_windows_on_a_monitor_left_of_the_primary_only_cover_that_monitor() {
+        let secondary = edges(-1920, -160, 0, 880);
+        let left = edges(-1920, -160, -960, 880);
+        let right = edges(-960, -160, 8, 880);
+        assert!(covered(secondary, &[left, right]));
+        assert!(!covered(SCREEN, &[left, right]));
+        assert!(!covered(secondary, &[right]));
+    }
+
+    #[test]
     fn a_window_in_the_middle_leaves_a_frame() {
         assert!(!covered(SCREEN, &[edges(10, 10, 1910, 1030)]));
     }

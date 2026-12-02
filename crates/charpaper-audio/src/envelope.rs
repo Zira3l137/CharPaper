@@ -91,3 +91,45 @@ impl Default for Envelope {
 fn gain(level: f32) -> f32 {
     level * level
 }
+
+#[cfg(test)]
+mod tests {
+    use std::num::NonZeroU16;
+    use std::num::NonZeroU32;
+
+    use rodio::buffer::SamplesBuffer;
+
+    use super::*;
+
+    #[test]
+    fn a_fade_advances_each_tick_and_stops_at_the_target() {
+        let envelope = Envelope::fading_in(4 * TICK);
+        assert_eq!(envelope.level(), 0.0);
+        for level in [0.25, 0.5, 0.75, 1.0, 1.0] {
+            assert!((envelope.step() - level * level).abs() < 1e-6);
+        }
+
+        envelope.fade_to(0.6, 4 * TICK);
+        assert!((envelope.step() - 0.75 * 0.75).abs() < 1e-6);
+        assert!((envelope.step() - 0.6 * 0.6).abs() < 1e-6);
+        assert_eq!(envelope.level(), 0.6);
+    }
+
+    #[test]
+    fn a_zero_duration_change_reaches_its_target_in_one_tick() {
+        let envelope = Envelope::fading_in(Duration::ZERO);
+        assert_eq!(envelope.level(), 1.0);
+        envelope.clone().fade_to(0.5, Duration::ZERO);
+        assert_eq!(envelope.step(), 0.25);
+        assert_eq!(envelope.level(), 0.5);
+    }
+
+    #[test]
+    fn a_voice_under_a_group_multiplies_the_two_gains() {
+        let sample = || SamplesBuffer::new(NonZeroU16::MIN, NonZeroU32::MIN, [1.0]);
+        let voice = Envelope::new(0.5);
+        let group = Envelope::new(0.5);
+        assert_eq!(voice.apply(sample()).next(), Some(0.25));
+        assert_eq!(voice.apply_under(&group, sample()).next(), Some(0.0625));
+    }
+}
